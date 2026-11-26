@@ -1,4 +1,4 @@
-# Estructura lógica del frontend — Sin Retorno Vacío
+# Estructura lógica del frontend — CargooTruck
 
 ## 1. Objetivo
 

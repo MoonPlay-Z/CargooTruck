@@ -20,7 +20,7 @@ export const Route = createFileRoute("/app/espacio")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Espacio libre — Sin Retorno Vacío" },
+      { title: "Espacio libre — CargooTruck" },
       {
         name: "description",
         content: "Indica cuánto espacio queda en tu camión para recibir carga compartida.",

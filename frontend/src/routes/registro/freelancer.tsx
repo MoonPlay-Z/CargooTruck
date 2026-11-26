@@ -21,7 +21,7 @@ import {
 } from "@/lib/backend.functions";
 
 export const Route = createFileRoute("/registro/freelancer")({
-  head: () => ({ meta: [{ title: "Registro freelancer — Sin Retorno Vacío" }] }),
+  head: () => ({ meta: [{ title: "Registro freelancer — CargooTruck" }] }),
   component: Freelancer,
 });
 

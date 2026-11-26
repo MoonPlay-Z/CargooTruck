@@ -6,7 +6,7 @@ import { GhostButton } from "@/components/app/Field";
 import { getBackendHealth } from "@/lib/backend.functions";
 
 export const Route = createFileRoute("/salud")({
-  head: () => ({ meta: [{ title: "Salud del sistema — Sin Retorno Vacío" }] }),
+  head: () => ({ meta: [{ title: "Salud del sistema — CargooTruck" }] }),
   component: Salud,
 });
 

@@ -25,13 +25,13 @@ const AUDIENCE_IMGS = [
   { src: driverImg, alt: "Chofer con su camión propio usando el teléfono" },
 ];
 
-const TITLE = "Sin Retorno Vacío — Fletes y carga de retorno en Venezuela";
+const TITLE = "CargooTruck — Fletes y carga de retorno en Venezuela";
 const DESC =
   "Envía tu carga con transportistas verificados o llena el viaje de vuelta de tu camión. Para empresas que envían, empresas transportistas y choferes freelancer en Venezuela.";
 
 const faqs = [
   {
-    q: "¿Qué es Sin Retorno Vacío?",
+    q: "¿Qué es CargooTruck?",
     a: "Es una plataforma venezolana que conecta a empresas que necesitan enviar carga con empresas transportistas y choferes freelancer con camión propio, aprovechando los viajes de retorno (backhaul) para que ningún camión vuelva vacío.",
   },
   {
@@ -79,7 +79,7 @@ export const Route = createFileRoute("/")({
           "@graph": [
             {
               "@type": "Organization",
-              name: "Sin Retorno Vacío",
+              name: "CargooTruck",
               description: DESC,
               telephone: "+58-412-772-3148",
               areaServed: { "@type": "Country", name: "Venezuela" },
@@ -87,7 +87,7 @@ export const Route = createFileRoute("/")({
             {
               "@type": "Service",
               serviceType: "Transporte de carga por carretera y backhaul",
-              provider: { "@type": "Organization", name: "Sin Retorno Vacío" },
+              provider: { "@type": "Organization", name: "CargooTruck" },
               areaServed: { "@type": "Country", name: "Venezuela" },
               audience: [
                 { "@type": "BusinessAudience", name: "Empresas que envían carga" },
@@ -179,7 +179,7 @@ const features = [
 
 const WA =
   "https://wa.me/584127723148?text=" +
-  encodeURIComponent("Hola, quiero información sobre Sin Retorno Vacío");
+  encodeURIComponent("Hola, quiero información sobre CargooTruck");
 const TEL = "tel:+584127723148";
 
 const cities = [
@@ -200,9 +200,9 @@ function Index() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link to="/" className="flex min-w-0 items-center gap-2">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-accent">
-              SR
+              CT
             </span>
-            <span className="truncate font-display font-semibold">Sin Retorno Vacío</span>
+            <span className="truncate font-display font-semibold">CargooTruck</span>
           </Link>
           <nav className="flex shrink-0 items-center gap-1 text-sm">
             <a href="#para-quien" className="hidden rounded-xl px-3 py-2 hover:bg-muted md:block">
@@ -504,7 +504,7 @@ function Index() {
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:justify-between sm:px-6">
           <p>
-            © Sin Retorno Vacío · Venezuela ·{" "}
+            © CargooTruck · Venezuela ·{" "}
             <a href={TEL} className="hover:text-foreground">
               0412-772-3148
             </a>

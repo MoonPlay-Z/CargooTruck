@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AuthShell } from "@/components/app/AuthShell";
 
 export const Route = createFileRoute("/recuperar")({
-  head: () => ({ meta: [{ title: "Recuperar contraseña — Sin Retorno Vacío" }] }),
+  head: () => ({ meta: [{ title: "Recuperar contraseña — CargooTruck" }] }),
   component: Recuperar,
 });
 

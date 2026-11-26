@@ -13,7 +13,7 @@ export const Route = createFileRoute("/login")({
       ? { next: raw }
       : {};
   },
-  head: () => ({ meta: [{ title: "Iniciar sesión — Sin Retorno Vacío" }] }),
+  head: () => ({ meta: [{ title: "Iniciar sesión — CargooTruck" }] }),
   component: Login,
 });
 

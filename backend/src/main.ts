@@ -46,7 +46,7 @@ async function bootstrap(): Promise<void> {
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port);
-  new Logger('Bootstrap').log(`Sin Retorno Vacío escuchando en :${port}`);
+  new Logger('Bootstrap').log(`CargooTruck escuchando en :${port}`);
 }
 
 void bootstrap();

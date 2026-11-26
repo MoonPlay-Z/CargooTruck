@@ -12,7 +12,7 @@ import { CITIES } from "@/lib/routes";
 import { usd } from "@/lib/mock";
 
 export const Route = createFileRoute("/app/cargas/nueva")({
-  head: () => ({ meta: [{ title: "Publicar carga — Sin Retorno Vacío" }] }),
+  head: () => ({ meta: [{ title: "Publicar carga — CargooTruck" }] }),
   component: Nueva,
 });
 

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/app/rutas")({
   head: () => ({
     meta: [
-      { title: "Rutas multipunto y retornos — Sin Retorno Vacío" },
+      { title: "Rutas multipunto y retornos — CargooTruck" },
       {
         name: "description",
         content:

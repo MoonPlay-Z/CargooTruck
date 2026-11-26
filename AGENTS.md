@@ -1,4 +1,4 @@
-# AGENTS.md — Sin Retorno Vacío
+# AGENTS.md — CargooTruck
 
 ## Where the code is
 - The repo root contains `backend/` and `frontend/`. Run the backend commands below from `backend/`.

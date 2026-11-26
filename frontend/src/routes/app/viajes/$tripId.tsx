@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/app/viajes/$tripId")({
-  head: () => ({ meta: [{ title: "Viaje — Sin Retorno Vacío" }] }),
+  head: () => ({ meta: [{ title: "Viaje — CargooTruck" }] }),
   component: TripDetail,
 });
 

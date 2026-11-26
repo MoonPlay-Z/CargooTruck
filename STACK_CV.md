@@ -1,4 +1,4 @@
-# Stack técnico — Sin Retorno Vacío / CargooTruck
+# Stack técnico — CargooTruck
 
 > Documento para CV y portafolio. Datos verificados contra `package.json`,
 > `docker-compose.yml`, las migraciones SQL y la suite de pruebas (26/11/2026).
@@ -92,4 +92,4 @@ Incluir esto evita sobrevender el proyecto y suele jugar a favor en la entrevist
 
 ## 6. Versión corta en inglés (opcional)
 
-> **Sin Retorno Vacío** — Full-stack TypeScript marketplace for FTL freight with automated backhaul matching. Built a modular **NestJS 10 / Node 20** backend (Clean Architecture + DDD, transactional Outbox with BullMQ/Redis, PostgreSQL 16 + PostGIS 3.4, multi-tenant isolation, ACID `FOR UPDATE`, JWT) and a **React 19 / TanStack Start** frontend wired to a live read-model via Zod-validated server functions. 13 SQL migrations, 20 HTTP routes, 11-state trip state machine, **359 automated tests** (Jest + Testcontainers + Vitest), Docker Compose, ESLint layer boundaries.
+> **CargooTruck** — Full-stack TypeScript marketplace for FTL freight with automated backhaul matching. Built a modular **NestJS 10 / Node 20** backend (Clean Architecture + DDD, transactional Outbox with BullMQ/Redis, PostgreSQL 16 + PostGIS 3.4, multi-tenant isolation, ACID `FOR UPDATE`, JWT) and a **React 19 / TanStack Start** frontend wired to a live read-model via Zod-validated server functions. 13 SQL migrations, 20 HTTP routes, 11-state trip state machine, **359 automated tests** (Jest + Testcontainers + Vitest), Docker Compose, ESLint layer boundaries.

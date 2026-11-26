@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/sistema")({
   head: () => ({
     meta: [
-      { title: "Mapa del sistema — Sin Retorno Vacío" },
+      { title: "Mapa del sistema — CargooTruck" },
       { name: "description", content: "Funciones, módulos e integraciones por rol." },
     ],
   }),

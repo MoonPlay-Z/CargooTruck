@@ -82,14 +82,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Sin Retorno Vacío — Logística sin kilómetros vacíos" },
+      { title: "CargooTruck — Logística sin kilómetros vacíos" },
       {
         name: "description",
         content:
           "Plataforma de carga y backhaul: publica cargas, gestiona flota, viajes, escrow y seguridad.",
       },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Sin Retorno Vacío — Logística sin kilómetros vacíos" },
+      { property: "og:title", content: "CargooTruck — Logística sin kilómetros vacíos" },
       {
         property: "og:description",
         content:

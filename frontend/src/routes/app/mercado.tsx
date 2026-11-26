@@ -9,7 +9,7 @@ import { usd } from "@/lib/mock";
 import { useRole } from "@/lib/role";
 
 export const Route = createFileRoute("/app/mercado")({
-  head: () => ({ meta: [{ title: "Mercado de cargas — Sin Retorno Vacío" }] }),
+  head: () => ({ meta: [{ title: "Mercado de cargas — CargooTruck" }] }),
   component: Mercado,
 });
 

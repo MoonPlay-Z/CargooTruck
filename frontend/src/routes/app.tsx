@@ -44,7 +44,7 @@ export const Route = createFileRoute("/app")({
     if (!actor) throw redirect({ to: "/login", search: { next: location.href } });
     return actor;
   },
-  head: () => ({ meta: [{ title: "Panel — Sin Retorno Vacío" }] }),
+  head: () => ({ meta: [{ title: "Panel — CargooTruck" }] }),
   component: AppLayout,
 });
 
@@ -106,9 +106,9 @@ function AppLayout() {
     <aside className="flex h-full w-64 flex-col bg-sidebar p-4 text-sidebar-foreground">
       <Link to="/" className="flex items-center gap-2 px-2 py-3">
         <span className="grid size-8 place-items-center rounded-lg bg-sidebar-primary font-display text-sm font-bold text-sidebar-primary-foreground">
-          SR
+          CT
         </span>
-        <span className="font-display font-semibold">Sin Retorno Vacío</span>
+        <span className="font-display font-semibold">CargooTruck</span>
       </Link>
       <nav className="mt-6 flex flex-1 flex-col gap-1">
         {NAV[role].map((item) => {
@@ -175,7 +175,7 @@ function AppLayout() {
             <button aria-label="Abrir menú" onClick={() => setOpen(true)}>
               <Menu className="size-5" />
             </button>
-            <span className="font-display font-semibold">Sin Retorno Vacío</span>
+            <span className="font-display font-semibold">CargooTruck</span>
             <X className="size-5 opacity-0" />
           </header>
           <div

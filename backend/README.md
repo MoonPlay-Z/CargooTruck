@@ -1,4 +1,4 @@
-# Sin Retorno Vacío — Backend
+# CargooTruck — Backend
 
 Marketplace B2B / freelancer de carga completa (FTL) que elimina retornos vacíos
 (*backhaul*) mediante corredores multi-estado, gestión de flotas empresariales,

@@ -15,7 +15,7 @@ type Tipo = "emisora" | "transportista";
 export const Route = createFileRoute("/registro/empresa")({
   validateSearch: (s: Record<string, unknown>): { tipo?: Tipo } =>
     s["tipo"] === "emisora" || s["tipo"] === "transportista" ? { tipo: s["tipo"] } : {},
-  head: () => ({ meta: [{ title: "Registro de empresa — Sin Retorno Vacío" }] }),
+  head: () => ({ meta: [{ title: "Registro de empresa — CargooTruck" }] }),
   component: Empresa,
 });
 

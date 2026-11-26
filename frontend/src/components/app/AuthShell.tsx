@@ -16,9 +16,9 @@ export function AuthShell({
       <div className="flex flex-col px-6 py-8 sm:px-12">
         <Link to="/" className="flex items-center gap-2">
           <span className="grid size-8 place-items-center rounded-lg bg-primary font-display text-sm font-bold text-accent">
-            SR
+            CT
           </span>
-          <span className="font-display font-semibold">Sin Retorno Vacío</span>
+          <span className="font-display font-semibold">CargooTruck</span>
         </Link>
         <div className="mx-auto w-full max-w-md flex-1 py-12">
           <h1 className="font-display text-3xl font-semibold tracking-tight">{title}</h1>

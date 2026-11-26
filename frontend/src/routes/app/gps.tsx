@@ -14,7 +14,7 @@ export const Route = createFileRoute("/app/gps")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Modo ruta GPS — Sin Retorno Vacío" },
+      { title: "Modo ruta GPS — CargooTruck" },
       {
         name: "description",
         content: "Navegación GPS local; el envío de telemetría requiere integración adicional.",

@@ -1,6 +1,6 @@
 # CargooTruck
 
-Plataforma **Sin Retorno Vacío**: emparejamiento de viajes de carga con retorno,
+Plataforma **CargooTruck**: emparejamiento de viajes de carga con retorno,
 con verificación de identidad y KYC documental.
 
 ## Estructura

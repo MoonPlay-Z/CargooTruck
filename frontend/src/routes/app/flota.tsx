@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/app/flota")({
   head: () => ({
     meta: [
-      { title: "Flota y miembros — Sin Retorno Vacío" },
+      { title: "Flota y miembros — CargooTruck" },
       { name: "description", content: "Vehículos, miembros, asignaciones y choferes freelancer." },
     ],
   }),
