@@ -245,7 +245,7 @@ por defecto. CI nunca llama a la API real: fixtures sintéticos, sin token ni PI
 
 ## Read-model operativo (`operations-readmodel`)
 
-El frontend consultaba `src/lib/mock.ts` en 15 pantallas. Para sustituirlo por
+El frontend consultaba `src/lib/mock.ts` en 13 pantallas. Para sustituirlo por
 datos reales **sin reescribir cada pantalla** se añadió un módulo de **sólo
 lectura** que consolida en una única respuesta el estado de la operación:
 
