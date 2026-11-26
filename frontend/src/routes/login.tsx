@@ -6,12 +6,20 @@ import { Field, PrimaryButton, TextInput } from "@/components/app/Field";
 import { loginToBackend } from "@/lib/backend.functions";
 
 export const Route = createFileRoute("/login")({
+  // Sólo rutas internas: evita convertir `?next=` en un redireccionamiento abierto.
+  validateSearch: (search: Record<string, unknown>): { next?: string } => {
+    const raw = search["next"];
+    return typeof raw === "string" && raw.startsWith("/") && !raw.startsWith("//")
+      ? { next: raw }
+      : {};
+  },
   head: () => ({ meta: [{ title: "Iniciar sesión — Sin Retorno Vacío" }] }),
   component: Login,
 });
 
 function Login() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
   const login = useServerFn(loginToBackend);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -41,6 +49,10 @@ function Login() {
               setError(
                 "Esta cuenta pertenece a varias empresas. Selecciona la empresa para continuar.",
               );
+              return;
+            }
+            if (next) {
+              window.location.assign(next);
               return;
             }
             await navigate({ to: "/app" });

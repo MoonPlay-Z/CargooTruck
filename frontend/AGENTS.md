@@ -35,5 +35,5 @@ use the editor.
 - Role switcher in /app layout (src/lib/role.tsx) is demo-only; replace with JWT roles. Why: la sesión real ya llega por JWT en cookie HttpOnly (`getBackendSession`).
 - 3D uses React Three Fiber, loaded lazily on ssr:false routes (src/components/app/Truck3D.tsx). Why: WebGL is browser-only.
 - Backhaul matching preview lives in src/lib/routes.ts (pickup and drop on return path, in order, within free kg/m³). Why: one tested rule; backend stays authoritative.
-- Live map: Google Maps JS (src/components/app/LiveMap.tsx) + Routes API via server fn (src/lib/route.functions.ts); shared positions in vehicle_positions via server fns only (RLS no policies). Why: no login yet; keep keys server-side and table closed.
+- Live map: `LiveMap`/`MapPicker` intentan Google Maps JS y degradan a Leaflet + OpenStreetMap (`leaflet-loader.ts`, sin clave) cuando hay `RefererNotAllowedMapError`; Routes API v2 sigue en `src/lib/route.functions.ts` (server fn, claves en servidor). Why: la clave del conector de Lovable no autoriza `localhost` y no es editable; el mapa nunca debe quedar en blanco.
 - Global market: market_shipments/market_applications accessed only via src/lib/market.functions.ts (RLS no policies); company identified by typed name until login exists. Why: multi-company needs auth later; keep table closed meanwhile.

@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { loadMaps } from "./maps-loader";
+import { useEffect, useRef } from "react";
+import { LeafletLiveMap } from "./LeafletLiveMap";
+import { MapNotice } from "./MapNotice";
+import { useMaps } from "./use-maps";
 import type {
   LatLngLiteral,
   MapsMap,
@@ -18,6 +20,10 @@ const truckIcon = (color: string, rot: number) => ({
   rotation: rot,
 });
 
+/**
+ * Mapa en vivo. Usa Google Maps si la clave es aceptada y, en caso contrario,
+ * degrada automáticamente a Leaflet + OpenStreetMap (sin clave ni referente).
+ */
 export function LiveMap({
   me,
   path,
@@ -34,26 +40,34 @@ export function LiveMap({
   const meMarker = useRef<MapsMarker | null>(null);
   const line = useRef<MapsPolyline | null>(null);
   const others = useRef<Map<string, MapsMarker>>(new Map());
-  const [ready, setReady] = useState(false);
+  const { provider, googleNotice, retry } = useMaps();
+  const googleReady = provider === "google";
 
   useEffect(() => {
-    loadMaps().then(() => {
-      const g = window.google;
-      if (!el.current || map.current || !g) return;
-      map.current = new g.maps.Map(el.current, {
-        center: { lat: 10.16, lng: -68.0 },
-        zoom: 8,
-        clickableIcons: false,
-        disableDefaultUI: true,
-        zoomControl: true,
-      });
-      new g.maps.TrafficLayer().setMap(map.current);
-      setReady(true);
+    if (!googleReady) return;
+    const g = window.google;
+    if (!el.current || map.current || !g) return;
+    map.current = new g.maps.Map(el.current, {
+      center: { lat: 10.16, lng: -68.0 },
+      zoom: 8,
+      clickableIcons: false,
+      disableDefaultUI: true,
+      zoomControl: true,
     });
-  }, []);
+    new g.maps.TrafficLayer().setMap(map.current);
+  }, [googleReady]);
+
+  // Al cambiar de proveedor se descartan las referencias al SDK de Google.
+  useEffect(() => {
+    if (googleReady) return;
+    map.current = null;
+    meMarker.current = null;
+    line.current = null;
+    others.current.clear();
+  }, [googleReady]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!googleReady) return;
     const g = window.google;
     if (!g) return;
     line.current?.setMap(null);
@@ -71,10 +85,10 @@ export function LiveMap({
         map.current?.fitBounds(bounds, 40);
       }
     }
-  }, [ready, path, follow]);
+  }, [googleReady, path, follow]);
 
   useEffect(() => {
-    if (!ready || !me) return;
+    if (!googleReady || !me) return;
     const g = window.google;
     if (!g) return;
     if (!meMarker.current) {
@@ -96,10 +110,10 @@ export function LiveMap({
       map.current?.panTo(me);
       if (map.current && map.current.getZoom() < 15) map.current.setZoom(16);
     }
-  }, [ready, me, follow]);
+  }, [googleReady, me, follow]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!googleReady) return;
     const g = window.google;
     if (!g) return;
     const seen = new Set<string>();
@@ -120,7 +134,26 @@ export function LiveMap({
         others.current.delete(id);
       }
     }
-  }, [ready, vehicles]);
+  }, [googleReady, vehicles]);
 
-  return <div ref={el} className="h-full w-full bg-muted" />;
+  return (
+    <div className="relative h-full w-full">
+      {googleReady && <div ref={el} className="h-full w-full bg-muted" />}
+      {provider === "osm" && (
+        <LeafletLiveMap me={me} path={path} vehicles={vehicles} follow={follow} />
+      )}
+      {provider === null && (
+        <div className="grid h-full w-full place-items-center bg-muted text-xs text-muted-foreground">
+          Cargando mapa…
+        </div>
+      )}
+      {googleNotice && (
+        <MapNotice
+          message={googleNotice}
+          onRetry={retry}
+          className="absolute bottom-3 left-3 right-3"
+        />
+      )}
+    </div>
+  );
 }

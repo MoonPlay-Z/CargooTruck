@@ -71,6 +71,8 @@ export interface MapsNamespace {
 declare global {
   interface Window {
     __initSrvMap?: () => void;
+    /** Google invoca este callback cuando la clave es rechazada (referrer, cuota, API desactivada). */
+    gm_authFailure?: () => void;
     google?: MapsNamespace;
   }
 }

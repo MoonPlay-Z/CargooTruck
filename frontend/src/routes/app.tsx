@@ -37,9 +37,11 @@ import { cn } from "@/lib/utils";
 import { getBackendSession, logoutFromBackend } from "@/lib/backend.functions";
 
 export const Route = createFileRoute("/app")({
-  loader: async () => {
+  // Conserva el destino (p. ej. el viaje abierto desde un QR) para volver a él
+  // después del inicio de sesión en el teléfono del chofer.
+  loader: async ({ location }) => {
     const actor = await getBackendSession();
-    if (!actor) throw redirect({ to: "/login" });
+    if (!actor) throw redirect({ to: "/login", search: { next: location.href } });
     return actor;
   },
   head: () => ({ meta: [{ title: "Panel — Sin Retorno Vacío" }] }),

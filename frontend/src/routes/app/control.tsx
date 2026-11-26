@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHeader, Stat } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { RouteMap } from "@/components/app/RouteMap";
+import { DriverQrCard } from "@/components/app/DriverQrCard";
 import { useLegacyOperations } from "@/lib/live-data";
 
 export const Route = createFileRoute("/app/control")({ component: Control });
@@ -11,6 +12,7 @@ function Control() {
   const active = trips.filter((t) => t.status !== "DELIVERED");
   const critical = alerts.filter((a) => a.level === "CRITICAL").length;
   const progress = active.length > 0 ? Math.round(active[0]!.progress) : 0;
+  const featuredTripId = active[0]?.id;
   return (
     <>
       <PageHeader eyebrow="Admin · en vivo" title="Torre de control" />
@@ -43,6 +45,7 @@ function Control() {
                 </Link>
               ))}
           </div>
+          <DriverQrCard {...(featuredTripId ? { tripId: featuredTripId } : {})} />
         </div>
         <div className="rounded-2xl border bg-card">
           <div className="flex items-center justify-between border-b p-5">

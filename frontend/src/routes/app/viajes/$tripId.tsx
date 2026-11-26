@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowLeft, Check, Pause, Play, Wallet } from "lucide-rea
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { RouteMap } from "@/components/app/RouteMap";
+import { DriverQrCard } from "@/components/app/DriverQrCard";
 import {
   AccentButton,
   Card,
@@ -189,6 +190,7 @@ function TripDetail() {
               </ul>
             )}
           </Card>
+          <DriverQrCard tripId={trip.id} />
         </div>
       </div>
 
