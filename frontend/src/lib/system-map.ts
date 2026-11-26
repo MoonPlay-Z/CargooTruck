@@ -167,14 +167,14 @@ export const SYSTEM: RoleSection[] = [
         name: "Mi empresa · Datos y verificación",
         route: "/app/empresa",
         coverage: "COMPLETO",
-        integration: "PENDIENTE",
+        integration: "LISTO",
         functions: [
           "Estado KYC de la empresa",
           "Subir RIF y póliza",
           "Consultar estado documental",
         ],
         endpoints: ["POST /iam-kyc/documents", "GET /iam-kyc/documents"],
-        note: "API de carga, presignado y consulta disponible; la pantalla aún usa datos de ejemplo.",
+        note: "Conectado a la API. En dev el almacenamiento es Null* (no persiste el binario).",
       },
       {
         name: "Mi empresa · Miembros",
@@ -362,8 +362,8 @@ export const SYSTEM: RoleSection[] = [
       {
         name: "Aprobación KYC",
         route: "/app/kyc",
-        coverage: "PARCIAL",
-        integration: "PENDIENTE",
+        coverage: "COMPLETO",
+        integration: "LISTO",
         functions: [
           "Cola de documentos PENDING_REVIEW",
           "Aprobar o rechazar con motivo",
@@ -374,7 +374,7 @@ export const SYSTEM: RoleSection[] = [
           "POST /admin/kyc/documents/review",
           "POST /admin/kyc/approve",
         ],
-        note: "La revisión documental está disponible en la API; la interfaz de revisión sigue pendiente.",
+        note: "Revisión documental y aprobación conectadas a la API (rol ADMIN).",
       },
     ],
   },
