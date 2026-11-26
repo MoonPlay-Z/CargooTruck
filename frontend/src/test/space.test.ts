@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { freeCapacity } from "@/lib/space";
 describe("freeCapacity", () => {
-  it("mitad libre de 45 m³ / 14.000 kg", () => expect(freeCapacity(50, 45, 14000)).toEqual({ volume: 23, weight: 7000 }));
-  it("lleno = nada libre", () => expect(freeCapacity(0, 45, 14000)).toEqual({ volume: 0, weight: 0 }));
+  it("mitad libre de 45 m³ / 14.000 kg", () =>
+    expect(freeCapacity(50, 45, 14000)).toEqual({ volume: 23, weight: 7000 }));
+  it("lleno = nada libre", () =>
+    expect(freeCapacity(0, 45, 14000)).toEqual({ volume: 0, weight: 0 }));
 });
 import { maxPallets, pctFromPallets, pctFromSlots, pctFromVolume } from "@/lib/space";
 describe("conversiones de espacio", () => {

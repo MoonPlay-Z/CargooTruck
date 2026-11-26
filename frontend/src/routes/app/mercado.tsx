@@ -56,7 +56,9 @@ function ShipmentCard({ shipment, shipper }: { shipment: MarketShipment; shipper
             <p className="mt-2 text-xs">Viaje asociado: {shipment.matchedTripId}</p>
           )}
         </div>
-        <p className="font-display text-xl font-semibold">{usd(Number(shipment.offeredPriceUsd))}</p>
+        <p className="font-display text-xl font-semibold">
+          {usd(Number(shipment.offeredPriceUsd))}
+        </p>
       </div>
     </Card>
   );

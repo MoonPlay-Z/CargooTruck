@@ -38,12 +38,16 @@ function Login() {
             });
             if (result.requiresCompanySelection) {
               setCompanyRifs(result.companyRifs);
-              setError("Esta cuenta pertenece a varias empresas. Selecciona la empresa para continuar.");
+              setError(
+                "Esta cuenta pertenece a varias empresas. Selecciona la empresa para continuar.",
+              );
               return;
             }
             await navigate({ to: "/app" });
           } catch (loginError) {
-            setError(loginError instanceof Error ? loginError.message : "No se pudo iniciar sesión.");
+            setError(
+              loginError instanceof Error ? loginError.message : "No se pudo iniciar sesión.",
+            );
           } finally {
             setBusy(false);
           }
@@ -94,7 +98,14 @@ function Login() {
         >
           ¿Olvidaste tu contraseña?
         </Link>
-        {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm">{error}</p>}
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm"
+          >
+            {error}
+          </p>
+        )}
         <PrimaryButton type="submit" disabled={busy}>
           {busy ? "Verificando…" : "Iniciar sesión"}
         </PrimaryButton>
@@ -105,7 +116,11 @@ function Login() {
           Transportista
         </Link>
         {" · "}
-        <Link to="/registro/empresa" search={{ tipo: "emisora" }} className="font-medium text-foreground underline">
+        <Link
+          to="/registro/empresa"
+          search={{ tipo: "emisora" }}
+          className="font-medium text-foreground underline"
+        >
           Empresa emisora
         </Link>
       </p>

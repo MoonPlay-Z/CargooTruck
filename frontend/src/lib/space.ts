@@ -14,7 +14,10 @@ export function freeCapacity(freePct: number, maxVolume: number, maxWeight: numb
 
 // Paleta estándar aprox.: 1,2 m × 1,0 m de base × 1,5 m de alto = 1,8 m³.
 export const PALLET_M3 = 1.8;
-export const pctFromVolume = (m3: number, maxVolume: number) => maxVolume > 0 ? Math.min(100, Math.max(0, Math.round((m3 / maxVolume) * 100))) : 0;
-export const pctFromPallets = (n: number, maxVolume: number) => pctFromVolume(n * PALLET_M3, maxVolume);
+export const pctFromVolume = (m3: number, maxVolume: number) =>
+  maxVolume > 0 ? Math.min(100, Math.max(0, Math.round((m3 / maxVolume) * 100))) : 0;
+export const pctFromPallets = (n: number, maxVolume: number) =>
+  pctFromVolume(n * PALLET_M3, maxVolume);
 export const maxPallets = (maxVolume: number) => Math.floor(maxVolume / PALLET_M3);
-export const pctFromSlots = (emptySlots: number, totalSlots: number) => totalSlots > 0 ? Math.round((emptySlots / totalSlots) * 100) : 0;
+export const pctFromSlots = (emptySlots: number, totalSlots: number) =>
+  totalSlots > 0 ? Math.round((emptySlots / totalSlots) * 100) : 0;

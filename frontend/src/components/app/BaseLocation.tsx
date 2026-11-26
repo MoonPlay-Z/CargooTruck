@@ -9,15 +9,36 @@ export function BaseLocation() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="Estado base" hint="Donde opera normalmente">
-        <select name="baseState" required className={cls} value={state} onChange={(e) => setState(e.target.value)}>
-          <option value="" disabled>Selecciona un estado</option>
-          {STATES.map((s) => <option key={s}>{s}</option>)}
+        <select
+          name="baseState"
+          required
+          className={cls}
+          value={state}
+          onChange={(e) => setState(e.target.value)}
+        >
+          <option value="" disabled>
+            Selecciona un estado
+          </option>
+          {STATES.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
         </select>
       </Field>
       <Field label="Ciudad base">
-        <select name="baseCity" required className={cls} disabled={!state} defaultValue="" key={state}>
-          <option value="" disabled>{state ? "Selecciona una ciudad" : "Elige primero el estado"}</option>
-          {cities.map((c) => <option key={c}>{c}</option>)}
+        <select
+          name="baseCity"
+          required
+          className={cls}
+          disabled={!state}
+          defaultValue=""
+          key={state}
+        >
+          <option value="" disabled>
+            {state ? "Selecciona una ciudad" : "Elige primero el estado"}
+          </option>
+          {cities.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
         </select>
       </Field>
     </div>

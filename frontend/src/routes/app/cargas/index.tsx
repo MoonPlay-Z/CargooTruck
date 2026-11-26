@@ -47,8 +47,8 @@ function Cargas() {
                   {shipment.destination.lat.toFixed(4)}, {shipment.destination.lng.toFixed(4)}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {shipment.requiredBodyType} · {Number(shipment.weightKg).toLocaleString("es-VE")} kg ·{" "}
-                  {new Date(shipment.pickupWindowStart).toLocaleString("es-VE")}
+                  {shipment.requiredBodyType} · {Number(shipment.weightKg).toLocaleString("es-VE")}{" "}
+                  kg · {new Date(shipment.pickupWindowStart).toLocaleString("es-VE")}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Estado: {shipment.status}

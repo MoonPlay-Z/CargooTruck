@@ -1,4 +1,11 @@
-import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  redirect,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -79,13 +86,15 @@ const NAV: Record<Role, NavItem[]> = {
 
 function AppLayout() {
   const actor = Route.useLoaderData();
-  const role: Role = actor.globalRole === "SHIPPER"
-    ? "SHIPPER"
-    : actor.globalRole === "ADMIN"
-      ? "ADMIN"
-      : actor.companyRoles.includes("COMPANY_OWNER") || actor.companyRoles.includes("FLEET_DISPATCHER")
-        ? "OWNER"
-        : "DRIVER";
+  const role: Role =
+    actor.globalRole === "SHIPPER"
+      ? "SHIPPER"
+      : actor.globalRole === "ADMIN"
+        ? "ADMIN"
+        : actor.companyRoles.includes("COMPANY_OWNER") ||
+            actor.companyRoles.includes("FLEET_DISPATCHER")
+          ? "OWNER"
+          : "DRIVER";
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -171,7 +180,8 @@ function AppLayout() {
             role="status"
             className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-center text-xs text-amber-900 dark:text-amber-200"
           >
-            Sesión autenticada por el backend. Los módulos que aún no tienen API real se mantienen en modo demostración.
+            Sesión autenticada por el backend. Los módulos que aún no tienen API real se mantienen
+            en modo demostración.
           </div>
           <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
             <Outlet />

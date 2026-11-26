@@ -17,15 +17,42 @@ function Reservas() {
         {bookings.map((b) => {
           const st = status[b.id] ?? b.status;
           return (
-            <div key={b.id} className="grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-[1.5fr_1fr_auto_auto] sm:items-center">
-              <div className="min-w-0"><p className="font-mono text-xs text-muted-foreground">{b.id} · {b.shipment}{b.backhaul ? " · Retorno" : ""}</p><p className="truncate font-display text-lg font-semibold">{b.route}</p><p className="text-sm text-muted-foreground">{b.carrier}</p></div>
+            <div
+              key={b.id}
+              className="grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-[1.5fr_1fr_auto_auto] sm:items-center"
+            >
+              <div className="min-w-0">
+                <p className="font-mono text-xs text-muted-foreground">
+                  {b.id} · {b.shipment}
+                  {b.backhaul ? " · Retorno" : ""}
+                </p>
+                <p className="truncate font-display text-lg font-semibold">{b.route}</p>
+                <p className="text-sm text-muted-foreground">{b.carrier}</p>
+              </div>
               <p className="font-medium">{usd(b.price)}</p>
               <StatusBadge status={st} />
               {st === "PENDING_ASSIGNMENT" ? (
-                <PrimaryButton disabled={busy === b.id} onClick={() => { if (!confirm(`¿Confirmar la reserva ${b.id} por ${usd(b.price)}? El pago quedará en escrow.`)) return; setBusy(b.id); setTimeout(() => { setStatus({ ...status, [b.id]: "CONFIRMED" }); setBusy(null); }, 600); }}>
+                <PrimaryButton
+                  disabled={busy === b.id}
+                  onClick={() => {
+                    if (
+                      !confirm(
+                        `¿Confirmar la reserva ${b.id} por ${usd(b.price)}? El pago quedará en escrow.`,
+                      )
+                    )
+                      return;
+                    setBusy(b.id);
+                    setTimeout(() => {
+                      setStatus({ ...status, [b.id]: "CONFIRMED" });
+                      setBusy(null);
+                    }, 600);
+                  }}
+                >
                   {busy === b.id ? "Confirmando…" : "Confirmar"}
                 </PrimaryButton>
-              ) : <span />}
+              ) : (
+                <span />
+              )}
             </div>
           );
         })}

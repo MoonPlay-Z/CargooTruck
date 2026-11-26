@@ -7,7 +7,8 @@ import { PageHeader } from "@/components/app/PageHeader";
 import { Card, Field, PrimaryButton, SelectInput, TextInput } from "@/components/app/Field";
 import { MapPicker } from "@/components/app/MapPicker";
 import { createShipment } from "@/lib/market.functions";
-import { CITY_POS, CITIES } from "@/lib/geo";
+import { CITY_POS } from "@/lib/geo";
+import { CITIES } from "@/lib/routes";
 import { usd } from "@/lib/mock";
 
 export const Route = createFileRoute("/app/cargas/nueva")({
@@ -127,7 +128,8 @@ function Nueva() {
             toast.success("Carga publicada en el backend");
             await navigate({ to: "/app/mercado" });
           } catch (submitError) {
-            const message = submitError instanceof Error ? submitError.message : "No se pudo publicar.";
+            const message =
+              submitError instanceof Error ? submitError.message : "No se pudo publicar.";
             setError(message);
             toast.error(message);
           } finally {
@@ -224,7 +226,10 @@ function Nueva() {
           </div>
         </Card>
         {error && (
-          <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm lg:col-span-2">
+          <p
+            role="alert"
+            className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm lg:col-span-2"
+          >
             {error}
           </p>
         )}
