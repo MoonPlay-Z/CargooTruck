@@ -38,6 +38,28 @@ make restart
 
 El código de backend y frontend se monta para desarrollo con recarga automática.
 
+### `JWT_SECRET`
+
+El `.env` es local y está **gitignorado**; nunca se sube al repositorio. Genera un
+secreto propio antes de arrancar:
+
+```bash
+openssl rand -hex 48          # 96 caracteres hexadecimales
+# y pégalo en .env → JWT_SECRET=<valor>
+```
+
+- `src/config/configuration.ts` lo expone como `jwt.secret`; lo usan
+  `JwtAuthGuard`, `JwtAccessTokenSigner` y `TelemetryGateway` (WS).
+- Sin `.env` en desarrollo se usa `dev-only-insecure-secret` **sólo para dev**.
+- En producción `envValidationSchema()` **falla el arranque** si el secreto tiene
+  menos de 32 caracteres o es un valor por defecto/plantilla
+  (`dev-only-insecure-secret`, `cambia-este-secreto-en-produccion`, `secret`,
+  `changeme`). En producción inyéctalo desde el gestor de secretos de la
+  plataforma, no desde un `.env` commiteado.
+- **Rotarlo invalida todos los JWT emitidos**: los usuarios deben iniciar sesión
+  de nuevo. Tras cambiarlo, recrea el contenedor para que relea `env_file`:
+  `docker compose up -d --force-recreate --no-deps backend`.
+
 Verificación:
 
 ```bash

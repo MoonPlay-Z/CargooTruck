@@ -40,7 +40,7 @@ npx jest --config jest.config.ts --selectProjects unit --runInBand test/unit/val
 
 ## Runtime gotchas
 - Background workers (outbox relay, backhaul/matching/pool-booking, anomaly detector, MQTT subscriber) are started in `main.ts` **only** when `OUTBOX_RELAY_ENABLED=true` or identity lookup is enabled. Off by default, so the API boots without Redis in dev — set `OUTBOX_RELAY_ENABLED=true` in `.env` to exercise queues.
-- Dev can start with **no `.env`** (built-in defaults, dev-only JWT secret). Production requires `JWT_SECRET`, and `CEDULA_API_APP_ID/TOKEN` + `IDENTITY_LOOKUP_SECRET` unless `CEDULA_API_MODE=off`. Validation lives in `src/config/env.validation.ts`; read env only through `src/config/configuration.ts` (exception: `main.ts` bootstrap and the migration script, which use `dotenv` directly).
+- Dev can start with **no `.env`** (built-in defaults, dev-only JWT secret). Production requires `JWT_SECRET` with **≥32 random chars** and rejects known defaults/placeholders; `CEDULA_API_APP_ID/TOKEN` + `IDENTITY_LOOKUP_SECRET` are required unless `CEDULA_API_MODE=off`. Validation lives in `src/config/env.validation.ts`; read env only through `src/config/configuration.ts` (exception: `main.ts` bootstrap and the migration script, which use `dotenv` directly). `.env` is gitignored — never commit it. Generate with `openssl rand -hex 48`; rotating it invalidates all issued JWTs and requires recreating the compose `backend` container so it re-reads `env_file`.
 - FCM / S3 / MQTT use `Null*` adapters by default; real external integrations are not wired.
 
 ## RIF registry (SENIAT) — `backend/src/modules/rif-registry/`

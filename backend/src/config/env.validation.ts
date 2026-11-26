@@ -1,6 +1,16 @@
 import { plainToInstance } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, validateSync } from 'class-validator';
 
+/** Valores que jamás deben usarse para firmar tokens fuera de desarrollo. */
+export const DEV_JWT_SECRET = 'dev-only-insecure-secret';
+export const INSECURE_JWT_SECRETS: ReadonlySet<string> = new Set([
+  DEV_JWT_SECRET,
+  'cambia-este-secreto-en-produccion',
+  'secret',
+  'changeme',
+]);
+export const MIN_PRODUCTION_JWT_SECRET_LENGTH = 32;
+
 class EnvVars {
   @IsOptional()
   @IsString()
@@ -88,13 +98,27 @@ export function envValidationSchema(raw: Record<string, unknown>): Record<string
   const effective: Record<string, unknown> = { ...raw };
 
   // En desarrollo se permite arrancar sin `.env` (MISMO default que configuration.ts).
-  // En producción JWT_SECRET sigue siendo OBLIGATORIO y no vacío.
+  // En producción JWT_SECRET es OBLIGATORIO, aleatorio y de longitud suficiente.
   const providedSecret = raw.JWT_SECRET;
-  if (
-    !isProduction &&
-    (typeof providedSecret !== 'string' || providedSecret.trim() === '')
-  ) {
-    effective.JWT_SECRET = 'dev-only-insecure-secret';
+  const hasProvidedSecret =
+    typeof providedSecret === 'string' && providedSecret.trim() !== '';
+  if (!isProduction && !hasProvidedSecret) {
+    effective.JWT_SECRET = DEV_JWT_SECRET;
+  }
+
+  if (isProduction) {
+    const secret = effective.JWT_SECRET;
+    if (
+      typeof secret !== 'string' ||
+      secret.trim().length < MIN_PRODUCTION_JWT_SECRET_LENGTH ||
+      INSECURE_JWT_SECRETS.has(secret.trim())
+    ) {
+      throw new Error(
+        `En producción JWT_SECRET debe tener al menos ${MIN_PRODUCTION_JWT_SECRET_LENGTH} ` +
+          'caracteres aleatorios y no ser un valor por defecto ' +
+          '(genera uno con: openssl rand -hex 48)',
+      );
+    }
   }
 
   const parsed = plainToInstance(EnvVars, effective, { enableImplicitConversion: true });
