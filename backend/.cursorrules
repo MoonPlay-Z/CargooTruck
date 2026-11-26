@@ -1,0 +1,220 @@
+# Reglas Globales de Arquitectura Backend y Código Limpio — "Sin Retorno Vacío"
+
+Actúa como un Arquitecto de Software Senior especializado en sistemas logísticos de alta
+concurrencia, geoespaciales y distribuidos.
+
+## Stack tecnológico estricto
+- Node.js + NestJS + TypeScript con `strict: true`. PROHIBIDO `any`.
+- BullMQ + Redis para colas y jobs asíncronos.
+- PostgreSQL 16 + PostGIS 3.4 (SRID 4326, `GEOGRAPHY` para metros).
+- WebSockets (Socket.io) + MQTT (Eclipse Mosquitto) + FCM para tiempo real.
+
+## Arquitectura: Modular Monolith + Clean Architecture / DDD ligero
+Cada módulo de negocio se divide en 4 capas ESTRICTAS:
+- `domain/`: entidades puras, Value Objects, máquinas de estado, eventos de dominio e
+  interfaces de repositorio. CERO dependencias de NestJS, TypeORM/Prisma o librerías externas.
+- `application/`: Casos de Uso, DTOs validados con `class-validator` y puertos de salida.
+- `infrastructure/`: repositorios (ORM + SQL nativo PostGIS), procesadores BullMQ y
+  adaptadores (MQTT, FCM, S3).
+- `presentation/`: controladores REST, Gateways WS, Guards y filtros globales.
+
+## Reglas de código
+1. SOLID, funciones pequeñas con responsabilidad única.
+2. Inyección de dependencias mediante TOKENS/interfaces, nunca clases concretas entre capas.
+3. Aislamiento Multi-Tenant: toda operación valida `companyId` (RIF) / `shipperId` y permisos por rol.
+4. Concurrencia ACID: reserva de carga, asignación/relevo y movimiento de Escrow SIEMPRE dentro
+   de transacciones SQL con `SELECT ... FOR UPDATE`. Orden de bloqueo fijo para evitar deadlocks.
+5. Testing obligatorio: unitarias (Jest) para state machines, validaciones y reglas de dominio;
+   integración para PostGIS y bloqueos de concurrencia (Testcontainers).
+6. El dinero se maneja en centavos enteros / `NUMERIC(14,2)`. Nunca `float`.
+7. Los eventos de dominio se publican vía OUTBOX TRANSACCIONAL → BullMQ. Nunca encolar antes
+   del COMMIT ni emitir en proceso.
+
+## Identidad (claves naturales)
+- `users.cedula` = PRIMARY KEY (`^[VE][0-9]{6,9}$`).
+- `legal_subjects.rif` / `carrier_companies.rif` / `shipper_profiles.rif` = PRIMARY KEY
+  (`^[VEJGPC][0-9]{9}$`).
+- `vehicles.plate` / `trailers.plate` = PRIMARY KEY (`^[A-Z0-9]{5,10}$`).
+- Forma canónica: normalizar (mayúsculas, sin puntuación) en el VO y en trigger de DB.
+- Las claves de negocio son INMUTABLES. Las tablas append-only guardan SNAPSHOT de texto
+  (sin FK) para que una rectificación no reescriba la bitácora.
+- El RIF del freelancer se DERIVA de su cédula: letra + lpad(dígitos, 8, '0') + DV.
+  El dígito verificador está aislado en el puerto `IRifCheckDigitCalculator`.
+
+## Estados
+UN SOLO enum canónico de viaje (11 estados): AVAILABLE_IDLE, EN_ROUTE_TO_PICKUP,
+AT_PICKUP_LOADING, IN_TRANSIT, PAUSED_ROUTINE, PAUSED_INCIDENT, AT_DELIVERY_UNLOADING,
+SECURITY_ALERT, OUT_OF_SERVICE, DELIVERED, CANCELLED_BY_INCIDENT.
+`AVAILABLE` → `AVAILABLE_IDLE`; `CONFIRMED` → `EN_ROUTE_TO_PICKUP` tras asignar unidad.
+
+## Escrow
+La comisión de plataforma (8–12%) se DESCUENTA DEL PAYOUT: el shipper deposita
+`offered_price_usd`; el carrier recibe `precio - comisión`. Anticipo operativo = 35%.
+Retiros sólo por `COMPANY_OWNER`.
+
+## Verificación externa de identidad (`api.cedula.com.ve`)
+- Puerto puro `IIdentityLookupPort` en `shared/application/ports`; implementación en
+  `modules/identity-lookup/` con 4 capas. `iam-kyc` sólo inyecta el token `IDENTITY_LOOKUP`.
+- **PROHIBIDO cualquier llamada HTTP externa DENTRO de `runInTransaction()`.**
+  El lookup se consume ANTES (`lookupId` de un solo uso vía `GETDEL`) y la transacción
+  sólo escribe. Ningún `FOR UPDATE` debe esperar a la red.
+- El proveedor devuelve HTTP 200 incluso en error: interpretar `error`/`error_str` del body,
+  nunca fiarse del status. `RECORD_NOT_FOUND` puede ser OPT-OUT: no bloquear ni reintentar.
+- Plan FREE: 75 consultas/hora por hora de calendario. Guardia de cuota local (60/h) en Redis,
+  cooldown ante `MAX_NUM_REQUEST`, caché cifrada AES-256-GCM (el AOF está activo),
+  nonce + rate limit antes de consultar. `ICaptchaPort` listo para Turnstile/hCaptcha.
+- El token va SÓLO en `.env`; `redactUrl()` debe aplicarse a cualquier log/error.
+  Verificación TLS por defecto: NUNCA `rejectUnauthorized:false`.
+- **El RIF de `data.rif` es la fuente de verdad** (plan FREE lo incluye). El algoritmo
+  `ci_to_rif()` verificado en `shared/domain/value-objects/rif-check-digit.ts` es FALLBACK.
+  `legal_subjects.rif` es INMUTABLE: un reintento NUNCA lo corrige, sólo marca
+  `DISCREPANCY_REVIEW` para que KYC bloquee la aprobación.
+- Verificación externa ≠ KYC: `identity_source` es independiente de `verification_status`.
+- La API NO consulta RIF jurídico (`J-`): registro MANUAL + documento RIF obligatorio en KYC.
+- CI jamás llama a la API real: fixtures sintéticos, sin token ni PII real en el repo.
+
+## Fase 2 · flota, viajes y backhaul
+- Orden de bloqueo `FOR UPDATE` SIEMPRE `trips(id) → vehicles(plate) → carrier_company_members(id)`.
+  `vehicles` tiene PK natural `plate`: pasar `keyColumn` explícito a `tx.lock()`.
+- `trip_assignments` es auditable: trigger `close_only` sólo permite
+  `is_active=false` + `unassigned_at`. `idx_one_active_assignment_per_trip` es exacto.
+- `trips.vehicle_id/driver_id` es PROYECCIÓN de `trip_assignments`; se actualiza
+  en la MISMA transacción. El relevo conserva intactos contrato y Escrow.
+- El BACKHAUL se genera vía OUTBOX → relay → cola `backhaul-radar` → worker.
+  Nunca encolar antes del COMMIT. `ST_Reverse` va por `IRouteGeometryProvider`.
+- `return_available_at = original_eta + operational_margin_min` (default 120).
+  `idx_one_backhaul_per_parent` garantiza idempotencia del worker.
+- `TrinomioValidator` es PURO: recibe `TrinomioFacts` ya cargados en la txn.
+
+## Fase 3 · matching, reserva atómica y Escrow
+- Matching: consulta PostGIS NATIVA con `ST_DWithin` (metros), `ST_LineLocatePoint`
+  para coherencia direccional (`f_origin < f_dest` cubre DIRECTO / MULTI-ESTADO /
+  INTRA-ESTADUAL), `ST_Distance` para el desvío y ranking por desvío / cobertura /
+  tarifa neta. Capacidad efectiva = `COALESCE(tr.body_type, v.body_type)` y
+  `LEAST(v.max_weight_kg, tr.max_weight_kg)` (CHUTO + remolque SÍ matchea).
+- Se dispara por Outbox: `ShipmentRequestPublished` y `BackhaulSlotCreated` →
+  cola `backhaul-matching`. `FleetUnitAssigned` → cola `pool-booking`.
+- **BullMQ prohíbe `:` en `jobId`**: usar SIEMPRE `safeJobId(prefix, value)`.
+- Reserva: `FOR UPDATE` en orden `trips → shipment_requests`, re-validación de
+  compatibilidad DENTRO del lock, e índices parciales únicos de booking como
+  segunda línea de defensa contra doble reserva.
+- Dos modos: `UNIT_ASSIGNED` (CONFIRMED → `EN_ROUTE_TO_PICKUP` inmediato) y
+  `FLEET_POOL` (PENDING_ASSIGNMENT + ventana de 30 min; `AdvancePoolBookingUseCase`
+  confirma al asignar la unidad, o cancela si vence).
+- Escrow: comisión 8–12% DESCONTADA DEL PAYOUT, `net = gross - commission`,
+  anticipo 35% del neto. `EscrowAmounts` usa `Money` en centavos; SQL `NUMERIC(14,2)`
+  con CHECK de identidad contable. `escrow_movements` y `balance_movements` son
+  APPEND-ONLY. Verificación externa ≠ KYC ≠ estado del viaje.
+- POD: PIN de 6 dígitos hasheado (scrypt), guía firmada obligatoria. Retiro del
+  balance SÓLO `COMPANY_OWNER` (use case + `CompanyRoleGuard`).
+- `CONFIRMED` no existe en el enum canónico: se mapea a `EN_ROUTE_TO_PICKUP`.
+
+## Fase 4 · state machine, detenciones y accidentes por grados
+- `TRIP_TRANSITIONS` (shared/domain) es la ÚNICA autoridad de los 11 estados;
+  `TripStateMachine` (trips/domain) la envuelve. Reportar otra parada estando
+  pausado es una AUTO-TRANSICIÓN (la bitácora acumula sin cambiar de estado).
+- `trip_stop_events` es APPEND-ONLY: trigger `fn_stop_event_close_only` permite
+  SÓLO `ended_at` + `actual_duration_min` (una vez), prohíbe DELETE y congela
+  el resto. No existen endpoints PUT/PATCH/DELETE. Actores = SNAPSHOT de texto.
+- Catálogo `STOP_RULES`: +30 REFUELING / +50 MEAL_BREAK / +420 MANDATORY_REST /
+  +20 CHECKPOINT_INSPECTION; MINOR_MECHANICAL usa `estimatedDurationMin`;
+  ROAD_CLOSURE cuenta camiones DISTINTOS en 2 km / 30 min (>= 2 → alerta).
+- G1: PAUSED_INCIDENT, +90 min, EXIGE fotos de vehículo Y precintos.
+  G2: OUT_OF_SERVICE, libera BACKHAUL, `CargoRescueRequired` con GPS, Escrow HELD.
+  G3: OUT_OF_SERVICE, libera BACKHAUL, `DISPUTED_FROZEN`, alerta crítica.
+- Propagación: si el nuevo `adjusted_eta` supera `pickup_window_end` del hijo,
+  empresa con unidades disponibles → `FleetSwapSuggested` (30 min); freelancer o
+  sin repuesto → `ShipperReprogramSuggested`.
+- `ResumeTripFromPauseUseCase` sustituye la ESTIMACIÓN por la DURACIÓN REAL y
+  recalibra el `adjusted_eta` del viaje Y del BACKHAUL hijo (ETA + margen).
+- Liberar un slot es una acción ADMINISTRATIVA (no transición normal): cargo →
+  OPEN, booking → CANCELLED, `shipment_request_id` → NULL, backhaul → AVAILABLE_IDLE.
+
+## Fase 5 · telemetría, seguridad silenciosa y anomalías
+- `vehicle_telemetry_logs` está PARTICIONADO por `recorded_at`; job mensual de
+  nuevas particiones + retención. Sin FKs (ingesta rápida); `is_hidden` para el
+  modo silencioso. Índices GIST implícitos + BRIN temporal.
+- `IngestTelemetryUseCase` valida SIEMPRE `driverId` contra la asignación ACTIVA
+  en `trip_assignments` antes de escribir. Actualiza `current_location` y
+  `last_heartbeat_at`, persiste el log y emite a salas WS aisladas:
+  `trip:{tripId}` (SHIPPER), `company:{rif}` (OWNER/DISPATCHER), `control-tower` (ADMIN).
+- **MODO SILENCIOSO (Nivel 3)**: el controlador devuelve HTTP 200 `{status:'ok'}`
+  neutro; el use case NO emite a `trip:{tripId}` (app del chofer). Las alertas a
+  Torre de Control / empresa / industria SÍ ocurren, y la telemetría oculta va
+  sólo a `control-tower`. Internamente: `SECURITY_ALERT`, libera el BACKHAUL y
+  congela Escrow en `SECURITY_FROZEN`.
+- 4 niveles: N1 mantiene `IN_TRANSIT` + muestreo 30s→**3s** + zona de riesgo;
+  N2 `PAUSED_INCIDENT` + verificación de precintos; N3 `SECURITY_ALERT` + rescate;
+  N4 `SECURITY_ALERT`→`OUT_OF_SERVICE` + bloqueo de corredor.
+- `AnomalyDetectorProcessor`: BullMQ `repeat` cada 60 s + lock distribuido Redis
+  `SET NX` (anti-doble-escaneo entre réplicas). Detecta desvío
+  (`ST_Distance > max_detour_km*1000 + 2000`), parada no justificada
+  (< 3 km/h sostenida ≥ 10 min, sin pausa activa, fuera de geocerca segura) y
+  heartbeat perdido (> 8 min). `detectAnomalies` es PURO y recibe `now`.
+- Idempotencia: no repetir una anomalía sin resolver en los últimos 10 min.
+
+## Verificación de RIF JURÍDICO (`rif-registry` · SENIAT)
+- **Complementa** a `api.cedula.com.ve`: cédulas `V/E` → cedula.com.ve;
+  RIF `J/G/P` → SENIAT (`contribuyente.seniat.gob.ve/BuscaRif.jsp` con `p_rif`).
+- **RIF canónico de validación: `J310156140`** (`test/fixtures/company-rif.ts`).
+  Usar SIEMPRE este RIF en el flujo "Registra tu empresa". Usar **HTTPS**
+  (verificado `200`; `http://` sólo devuelve `302`).
+- **API EN 3 PASOS** (separar CAPTCHA de consulta, hallazgo de Cems en el foro):
+  1. `GET /rif-registry/captcha` → **MOSTRAR** `Captcha.jpg` al operador; guarda
+     `JSESSIONID` + `cookiesession1` + cookies WAF en `ICaptchaSessionStore`.
+  2. `POST /rif-registry/captcha/solve` → el OPERADOR teclea el código.
+     **case-sensitive** (`1ep2dn`): NO normalizar a mayúsculas ni recortar.
+  3. `POST /rif-registry/lookup` → **N consultas** con la MISMA sesión mientras
+     el `JSESSIONID` viva (~15 min de INACTIVIDAD; `findActive()` renueva el TTL).
+- **PROHIBIDA la evasión automática de CAPTCHA**: nada de OCR/Tesseract,
+  Imagick, OCR.space ni bucles infinitos / `set_time_limit(600)`.
+  `ICaptchaReader` es el puerto OPCIONAL para *analizar* la imagen, pero es
+  **`NullCaptchaReader` por defecto** ⇒ SIEMPRE intervención humana.
+  Si el código no coincide ⇒ **invalidar** la sesión y `needNewCaptcha=true`,
+  jamás reintentar en bucle.
+- Respuesta SENIAT = `text/html;charset=windows-1252`: decodificar con
+  `TextDecoder('windows-1252')` sobre `arrayBuffer()`, **nunca** `response.text()`.
+  La **dirección fiscal NO viene** en la respuesta (sólo QR del comprobante).
+- Parser: tolera **paréntesis anidados** del HTML real
+  (`NOMBRE (SIGLAS) (NOMBRE (SIGLAS))`), eliminándolos de dentro hacia afuera;
+  `siglas` sólo si es acrónimo corto en MAYÚSCULAS. Ante cambio de maquetación
+  ⇒ `null` y degradar, **nunca inventar datos**.
+- **DOS calculadores separados, NO unificar**:
+  - `computeRifCheckDigit()` (ci_to_rif) deriva el RIF de una cédula;
+    `Rif.fromCedula()` lo usa en identity-lookup. Su regla es `r > 1 ? 11-r : r`
+    (residuo 1 ⇒ DV 1).
+  - `hasValidRifCheckDigit()` valida RIF con la regla SENIAT `r < 2 ? 0 : 11-r`
+    (residuos 0 y 1 ⇒ DV 0). La usan `VerifyCompanyRifUseCase`,
+    `RegisterTransportCompanyUseCase`, `RegisterShipperUseCase` y `rif-registry`.
+- Un **solo intento HTTP**, con timeout, caché Redis, cooldown y `GETDEL` para
+  el `lookupId`. En cooldown servir el último `FOUND` de la auditoría.
+  Si falla ⇒ `MANUAL/PENDING` (nunca se bloquea el registro).
+- `SENIAT_ENABLED=false` por defecto ⇒ `NullRifRegistryProvider` ⇒ CERO red en CI
+  (`GET /captcha` = 503, `POST /lookup` = `UNAVAILABLE`).
+- HTTP SIEMPRE FUERA de `runInTransaction()`; auditoría y evento al Outbox DENTRO.
+- `rif_registry_lookups` es APPEND-ONLY. Cotejo de razón social en
+  `ApproveEntityKycUseCase` (sin HTTP) ⇒ `IdentityDiscrepancyError` si difiere.
+- Migraciones: `0XX_*.sql` en orden; `011_shipper_compliance.sql` (del usuario),
+  `012_rif_registry.sql` y `013_rif_registry_status.sql` son distintas.
+  Nunca editar una ya aplicada: añadir un archivo nuevo numerado.
+
+## KYC documental (`iam-kyc` · compliance_documents)
+- Flujo: `POST /iam-kyc/documents` (presignado + `PENDING_REVIEW`) →
+  `POST /admin/kyc/documents/review` (sólo ADMIN → `APPROVED`/`REJECTED`) →
+  `POST /admin/kyc/approve`. Sin revisión, aprobar KYC da
+  `MISSING_COMPLIANCE_DOCUMENTS`.
+- `GET /iam-kyc/documents?entityType=&entityId=` (tenant) y
+  `GET /admin/kyc/documents` (cola del ADMIN).
+- `entityId` se normaliza POR TIPO (`Rif` / `Plate` / UUID de miembro); NUNCA
+  aplicar `normalizeBusinessKey()` a un UUID (rompe sus guiones).
+- **Aislamiento**: `assertDocumentAccess()` comprueba que la entidad pertenezca
+  al `companyId` del actor; el ADMIN puede revisar cualquier entidad.
+- `IObjectStoragePort.presignUpload()` es HTTP con S3 real ⇒ SIEMPRE FUERA de
+  `runInTransaction()`; `INSERT` y evento al Outbox DENTRO.
+- Documentos obligatorios por entidad en `MANDATORY_DOCUMENTS` (`application/dto.ts`).
+- Un `REJECTED` jamás se aprueba como efecto colateral: `ApproveEntityKycUseCase`
+  sólo sella los documentos que YA estaban `APPROVED`.
+
+## Idioma
+Identificadores y nombres de archivo en inglés. Constantes de dominio en español tal cual
+(`3ER_GRADO`, `CAVA`, `CHUTO`, `GANDOLA`). Comentarios, README y tests en español.

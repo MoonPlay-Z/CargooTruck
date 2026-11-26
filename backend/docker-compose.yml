@@ -1,0 +1,138 @@
+services:
+  postgis:
+    image: postgis/postgis:16-3.4
+    container_name: srv-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sin_retorno_vacio}
+      POSTGRES_USER: ${POSTGRES_USER:-srv}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-srv_dev_password}
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+      - ./docker/postgis/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U srv -d sin_retorno_vacio']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [srv_net]
+
+  migrate:
+    build:
+      context: .
+      target: build
+    environment: &backend_environment
+      NODE_ENV: development
+      POSTGRES_HOST: postgis
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-sin_retorno_vacio}
+      POSTGRES_USER: ${POSTGRES_USER:-srv}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-srv_dev_password}
+    command: ['npm', 'run', 'migration:run']
+    depends_on:
+      postgis:
+        condition: service_healthy
+    networks: [srv_net]
+
+  backend:
+    build:
+      context: .
+      target: development
+    env_file: .env
+    environment:
+      <<: *backend_environment
+      PORT: 3000
+      REDIS_HOST: redis
+      MQTT_URL: mqtt://mosquitto:1883
+      MQTT_ENABLED: 'true'
+      OUTBOX_RELAY_ENABLED: 'true'
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - ./src:/app/src
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    networks: [srv_net]
+
+  frontend:
+    build:
+      context: ../frontend
+    environment:
+      NODE_ENV: development
+      BACKEND_API_URL: http://backend:3000
+    ports:
+      - '127.0.0.1:5173:5173'
+    volumes:
+      - ../frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [srv_net]
+
+  redis:
+    image: redis:7-alpine
+    container_name: srv-redis
+    restart: unless-stopped
+    # AOF activado: requisito para no perder jobs de BullMQ.
+    command: ['redis-server', '--appendonly', 'yes', '--appendfsync', 'everysec']
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [srv_net]
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: srv-mosquitto
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:1883:1883'
+      - '127.0.0.1:9001:9001'
+    volumes:
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    healthcheck:
+      test: ['CMD-SHELL', 'mosquitto_pub -h 127.0.0.1 -t health/ping -m ping -q 0']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [srv_net]
+
+volumes:
+  postgis_data:
+  redis_data:
+  mosquitto_data:
+  mosquitto_log:
+  frontend_node_modules:
+
+networks:
+  srv_net:
+    driver: bridge

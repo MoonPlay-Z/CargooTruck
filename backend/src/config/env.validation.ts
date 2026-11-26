@@ -1,0 +1,122 @@
+import { plainToInstance } from 'class-transformer';
+import { IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, validateSync } from 'class-validator';
+
+class EnvVars {
+  @IsOptional()
+  @IsString()
+  NODE_ENV?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  PORT?: number;
+
+  @IsString()
+  @IsNotEmpty()
+  JWT_SECRET!: string;
+
+  @IsOptional()
+  @IsString()
+  DATABASE_URL?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(800)
+  @Max(1200)
+  PLATFORM_COMMISSION_BPS?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10000)
+  ESCROW_ADVANCE_BPS?: number;
+
+  @IsOptional()
+  @IsString()
+  CEDULA_API_APP_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  CEDULA_API_TOKEN?: string;
+
+  @IsOptional()
+  @IsString()
+  IDENTITY_LOOKUP_SECRET?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  CEDULA_API_TIMEOUT_MS?: number;
+
+  @IsOptional()
+  @IsString()
+  SENIAT_BASE_URL?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  SENIAT_TIMEOUT_MS?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  SENIAT_COOLDOWN_SECONDS?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  SENIAT_CACHE_TTL_DAYS?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  SENIAT_CAPTCHA_SESSION_TTL_SECONDS?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  RIF_LOOKUP_TTL_SECONDS?: number;
+}
+
+/**
+ * `ConfigModule.validate`: falla rápido si el entorno no es válido.
+ * Devuelve el objeto original para no alterar los nombres de las variables.
+ */
+export function envValidationSchema(raw: Record<string, unknown>): Record<string, unknown> {
+  const isProduction = raw.NODE_ENV === 'production';
+  const effective: Record<string, unknown> = { ...raw };
+
+  // En desarrollo se permite arrancar sin `.env` (MISMO default que configuration.ts).
+  // En producción JWT_SECRET sigue siendo OBLIGATORIO y no vacío.
+  const providedSecret = raw.JWT_SECRET;
+  if (
+    !isProduction &&
+    (typeof providedSecret !== 'string' || providedSecret.trim() === '')
+  ) {
+    effective.JWT_SECRET = 'dev-only-insecure-secret';
+  }
+
+  const parsed = plainToInstance(EnvVars, effective, { enableImplicitConversion: true });
+  const errors = validateSync(parsed, { skipMissingProperties: false, whitelist: true });
+  if (errors.length > 0) {
+    const details = errors
+      .map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join(', ')}`)
+      .join(' | ');
+    throw new Error(`Variables de entorno inválidas → ${details}`);
+  }
+
+  const mode = raw.CEDULA_API_MODE ?? 'optional';
+  if (
+    isProduction &&
+    mode !== 'off' &&
+    (typeof raw.CEDULA_API_APP_ID !== 'string' ||
+      typeof raw.CEDULA_API_TOKEN !== 'string' ||
+      typeof raw.IDENTITY_LOOKUP_SECRET !== 'string')
+  ) {
+    throw new Error(
+      'En producción con CEDULA_API_MODE != off se exigen CEDULA_API_APP_ID, CEDULA_API_TOKEN e IDENTITY_LOOKUP_SECRET',
+    );
+  }
+  return effective;
+}

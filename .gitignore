@@ -1,0 +1,21 @@
+# ── Secretos (NUNCA subir) ────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Dependencias y builds ─────────────────────────────────────────────────
+node_modules/
+dist/
+coverage/
+.output/
+.vinxi/
+.tanstack/
+.nitro/
+.wrangler/
+.swc/
+*.log
+
+# ── Artefactos / SO ───────────────────────────────────────────────────────
+*.zip
+.DS_Store
+*.tmp
