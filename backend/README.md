@@ -241,6 +241,48 @@ por defecto. CI nunca llama a la API real: fixtures sintéticos, sin token ni PI
 | 5 | Telemetría WS/MQTT, seguridad silenciosa, anomalías | ✅ |
 | 1c | `rif-registry`: RIF jurídico (SENIAT), API 3 pasos CAPTCHA/consulta, migraciones 012+013 | ✅ |
 | 1d | `iam-kyc`: KYC documental (carga, revisión ADMIN, consulta) | ✅ |
+| 6 | `operations-readmodel`: `GET /operations/snapshot` + frontend sin datos de ejemplo | ✅ |
+
+## Read-model operativo (`operations-readmodel`)
+
+El frontend consultaba `src/lib/mock.ts` en 15 pantallas. Para sustituirlo por
+datos reales **sin reescribir cada pantalla** se añadió un módulo de **sólo
+lectura** que consolida en una única respuesta el estado de la operación:
+
+```bash
+GET /operations/snapshot        # JWT obligatorio (JwtAuthGuard)
+→ { companyRif, generatedAt, counts,
+    vehicles, trailers, members, trips, bookings, shipments,
+    balance, balanceMovements, telemetry, anomalies,
+    corridorBlocks, roadClosures, kyc }
+```
+
+- **Aislamiento multi-tenant**: `ADMIN` ⇒ `companyRif=null` (visión global);
+  `SHIPPER` / `CARRIER_MEMBER` ⇒ `requireTenant(actor)` y TODAS las consultas
+  filtran por `company_id` / `carrier_company_id` / subconsulta sobre `trips`.
+- **Sólo `SELECT`**: no hay `runInTransaction()`, ni Outbox, ni escrituras.
+  Las escrituras siguen en sus módulos de Fases 1–5 (`POST /bookings/confirm`,
+  `POST /trips/:tripId/stops`, `POST /iam-kyc/documents`, …).
+- Importes `NUMERIC` ⇒ siempre `string` (nunca `float`); coordenadas PostGIS
+  ⇒ `ST_Y/ST_X` sobre `::geometry`; último punto por vehículo con
+  `DISTINCT ON (vehicle_plate)`.
+- `Promise.all` de 13 consultas acotadas (`LIMIT 100/200`), índices existentes.
+- Test de integración (`operations-readmodel.integration.spec.ts`) sobre
+  PostGIS efímero: dos tenants, ADMIN global y rechazo de actor sin tenant.
+
+En el frontend, `src/lib/operations.functions.ts` valida la respuesta con Zod y
+`src/lib/live-data.ts` la adapta a las formas que ya consumen las pantallas
+(`trips`, `vehicles`, `alerts`, `bookings`, `threats`, …). Una sola `useQuery`
+compartida (`useLegacyOperations`) sustituye los imports de `mock.ts` en
+`/app`, `/app/viajes`, `/app/control`, `/app/escrow`, `/app/flota`,
+`/app/remolques`, `/app/reservas`, `/app/rutas`, `/app/seguridad`,
+`/app/anomalias`, `/app/espacio` y `/app/viajes/$tripId`. `mock.ts` queda sólo
+para catálogos (`BODY_TYPES`, `LICENSES`) y formateadores (`usd`, `kg`).
+
+> Las **acciones** de esas pantallas (confirmar reserva, retirar saldo, dar de
+> alta un vehículo, reportar parada/amenaza) siguen siendo locales a la espera
+> de cablear sus `POST`; la **lectura** ya es 100% real. El hero de la landing
+> usa el póster JPG (el `truck_highway_forward.mp4` remoto devolvía 404).
 
 ## KYC documental (`iam-kyc`)
 

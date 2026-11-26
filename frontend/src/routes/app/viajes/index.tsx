@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { kg, trips, usd } from "@/lib/mock";
+import { kg, usd } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 
 export const Route = createFileRoute("/app/viajes/")({ component: Trips });
 
 function Trips() {
+  const { trips } = useLegacyOperations();
   return (
     <>
       <PageHeader eyebrow="Operación" title="Viajes" />

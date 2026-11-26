@@ -4,11 +4,12 @@ import { ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { PrimaryButton } from "@/components/app/Field";
-import { threats } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 
 export const Route = createFileRoute("/app/seguridad")({ component: Seguridad });
 
 function Seguridad() {
+  const { threats } = useLegacyOperations();
   const [resolved, setResolved] = useState<string[]>([]);
   return (
     <>

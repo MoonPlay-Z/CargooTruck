@@ -52,8 +52,12 @@ function Sistema() {
             value={`${total.pct}%`}
             hint={`${total.done} de ${total.total} módulos completos`}
           />
-          <Box label="API REST" value="Sin conexión" hint="Usando datos de ejemplo" />
-          <Box label="Tiempo real (Socket.IO)" value="Sin conexión" hint="Último estado conocido" />
+          <Box label="API REST" value="Conectada" hint="Datos reales de /operations/snapshot" />
+          <Box
+            label="Tiempo real (Socket.IO)"
+            value="Pendiente"
+            hint="La telemetría se consulta por sondeo del read-model"
+          />
         </div>
 
         <div className="mt-10 flex flex-wrap gap-2">

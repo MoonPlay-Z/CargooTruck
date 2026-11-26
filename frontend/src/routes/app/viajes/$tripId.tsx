@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AlertTriangle, ArrowLeft, Check, Pause, Play, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
@@ -12,7 +12,8 @@ import {
   PrimaryButton,
   SelectInput,
 } from "@/components/app/Field";
-import { alerts, kg, trips, usd } from "@/lib/mock";
+import { kg, usd } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 import { moneyBreakdown } from "@/lib/money";
 import {
   Dialog,
@@ -23,24 +24,8 @@ import {
 } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/app/viajes/$tripId")({
-  loader: ({ params }) => {
-    const trip = trips.find((t) => t.id === params.tripId);
-    if (!trip) throw notFound();
-    return trip;
-  },
-  head: ({ loaderData }) => ({
-    meta: [{ title: loaderData ? `${loaderData.id} — Sin Retorno Vacío` : "Viaje" }],
-  }),
+  head: () => ({ meta: [{ title: "Viaje — Sin Retorno Vacío" }] }),
   component: TripDetail,
-  notFoundComponent: () => (
-    <p className="text-muted-foreground">
-      Este viaje no existe.{" "}
-      <Link to="/app/viajes" className="underline">
-        Ver viajes
-      </Link>
-    </p>
-  ),
-  errorComponent: () => <p>No se pudo cargar el viaje.</p>,
 });
 
 const TIMELINE = ["CONFIRMED", "EN_ROUTE_TO_PICKUP", "LOADING", "IN_TRANSIT", "DELIVERED"];
@@ -53,12 +38,38 @@ const TL_LABEL: Record<string, string> = {
 };
 
 function TripDetail() {
-  const trip = Route.useLoaderData();
+  const { tripId } = Route.useParams();
+  const { trips, alerts, isLoading, error } = useLegacyOperations();
+  const trip = trips.find((t) => t.id === tripId);
   const [dialog, setDialog] = useState<null | "stop" | "threat" | "deliver">(null);
-  const [stopped, setStopped] = useState(trip.status === "STOPPED");
-  const m = moneyBreakdown(trip.price);
-  const current = TIMELINE.indexOf(trip.status === "STOPPED" ? "IN_TRANSIT" : trip.status);
-  const tripAlerts = alerts.filter((a) => a.trip === trip.id);
+  const [stoppedOverride, setStoppedOverride] = useState<boolean | null>(null);
+  const stopped = stoppedOverride ?? trip?.status === "STOPPED";
+  const m = moneyBreakdown(trip?.price ?? 0);
+  const current = TIMELINE.indexOf(
+    trip?.status === "STOPPED" ? "IN_TRANSIT" : (trip?.status ?? ""),
+  );
+  const tripAlerts = trip ? alerts.filter((a) => a.trip === trip.id) : [];
+
+  if (isLoading) {
+    return <p className="text-sm text-muted-foreground">Consultando el viaje en el backend…</p>;
+  }
+  if (error) {
+    return (
+      <Card role="alert" className="text-sm text-destructive">
+        {error}
+      </Card>
+    );
+  }
+  if (!trip) {
+    return (
+      <p className="text-muted-foreground">
+        Este viaje no existe.{" "}
+        <Link to="/app/viajes" className="underline">
+          Ver viajes
+        </Link>
+      </p>
+    );
+  }
 
   return (
     <>
@@ -112,7 +123,7 @@ function TripDetail() {
             <h2 className="font-display text-lg font-semibold">Acciones del viaje</h2>
             <div className="mt-4 flex flex-wrap gap-2">
               {stopped ? (
-                <AccentButton onClick={() => setStopped(false)}>
+                <AccentButton onClick={() => setStoppedOverride(false)}>
                   <Play className="size-4" />
                   Reanudar viaje
                 </AccentButton>
@@ -228,7 +239,7 @@ function TripDetail() {
             <GhostButton onClick={() => setDialog(null)}>Cancelar</GhostButton>
             <PrimaryButton
               onClick={() => {
-                if (dialog === "stop") setStopped(true);
+                if (dialog === "stop") setStoppedOverride(true);
                 setDialog(null);
               }}
             >

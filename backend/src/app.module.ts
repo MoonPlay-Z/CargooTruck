@@ -11,6 +11,7 @@ import { BackhaulEngineModule } from '@modules/backhaul-engine/presentation/back
 import { BookingsEscrowModule } from '@modules/bookings-escrow/presentation/bookings-escrow.module';
 import { TelemetrySecurityModule } from '@modules/telemetry-security/presentation/telemetry-security.module';
 import { RifRegistryModule } from '@modules/rif-registry/presentation/rif-registry.module';
+import { OperationsReadModelModule } from '@modules/operations-readmodel/presentation/operations-readmodel.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -30,6 +31,7 @@ import { HealthController } from './health.controller';
     TelemetrySecurityModule,
     RifRegistryModule,
     IamKycModule,
+    OperationsReadModelModule,
   ],
   controllers: [HealthController],
 })

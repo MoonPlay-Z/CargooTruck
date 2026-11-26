@@ -180,8 +180,8 @@ function AppLayout() {
             role="status"
             className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-center text-xs text-amber-900 dark:text-amber-200"
           >
-            Sesión autenticada por el backend. Los módulos que aún no tienen API real se mantienen
-            en modo demostración.
+            Sesión autenticada por el backend. Flota, viajes, cargas, reservas, escrow, telemetría,
+            anomalías y KYC consultan datos reales de la API.
           </div>
           <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
             <Outlet />

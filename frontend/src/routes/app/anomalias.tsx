@@ -3,7 +3,7 @@ import { useState } from "react";
 import { PageHeader, Stat } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { GhostButton } from "@/components/app/Field";
-import { alerts } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/anomalias")({ component: Anomalias });
@@ -16,6 +16,7 @@ const TYPE: Record<string, string> = {
 };
 
 function Anomalias() {
+  const { alerts } = useLegacyOperations();
   const [filter, setFilter] = useState("ALL");
   const [ack, setAck] = useState<number[]>([]);
   const list = alerts.filter((a) => filter === "ALL" || a.type === filter);

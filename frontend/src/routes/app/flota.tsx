@@ -1,18 +1,12 @@
 import { IdentityPhotos, VehicleFields } from "@/components/app/Photos";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link2, Plus, Star, Truck, UserPlus, Unlink } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Field, GhostButton, PrimaryButton, SelectInput, TextInput } from "@/components/app/Field";
-import {
-  BODY_TYPES,
-  LICENSES,
-  freelancers as seedFreelancers,
-  kg,
-  members as seedMembers,
-  vehicles as seedVehicles,
-} from "@/lib/mock";
+import { BODY_TYPES, LICENSES, kg } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 import {
   Dialog,
   DialogContent,
@@ -38,11 +32,26 @@ const canDrive = (driverLic: string, vehicleLic: string) =>
   LICENSE_RANK.indexOf(driverLic) >= LICENSE_RANK.indexOf(vehicleLic);
 
 function Flota() {
+  const {
+    vehicles: liveVehicles,
+    members: liveMembers,
+    freelancers: liveFreelancers,
+    snapshot,
+  } = useLegacyOperations();
   const [tab, setTab] = useState<Tab>("v");
   const [open, setOpen] = useState(false);
-  const [vehicles, setVehicles] = useState(seedVehicles);
-  const [members] = useState(seedMembers);
-  const [freelancers, setFreelancers] = useState(seedFreelancers);
+  const [vehicles, setVehicles] = useState(liveVehicles);
+  const [members, setMembers] = useState(liveMembers);
+  const [freelancers, setFreelancers] = useState(liveFreelancers);
+  const seeded = useRef(false);
+  // Sincroniza una vez cuando llega el snapshot real; conserva las altas locales.
+  useEffect(() => {
+    if (!snapshot || seeded.current) return;
+    seeded.current = true;
+    setVehicles(liveVehicles);
+    setMembers(liveMembers);
+    setFreelancers(liveFreelancers);
+  }, [snapshot, liveVehicles, liveMembers, liveFreelancers]);
   const [assignFor, setAssignFor] = useState<string | null>(null); // nombre del miembro
   const [pick, setPick] = useState("");
   const [invite, setInvite] = useState<string | null>(null);

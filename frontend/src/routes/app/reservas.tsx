@@ -3,11 +3,13 @@ import { useState } from "react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { PrimaryButton } from "@/components/app/Field";
-import { bookings, usd } from "@/lib/mock";
+import { usd } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 
 export const Route = createFileRoute("/app/reservas")({ component: Reservas });
 
 function Reservas() {
+  const { bookings } = useLegacyOperations();
   const [status, setStatus] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   return (

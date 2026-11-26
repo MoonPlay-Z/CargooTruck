@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -11,13 +11,21 @@ import {
   SelectInput,
   TextInput,
 } from "@/components/app/Field";
-import { BODY_TYPES, kg, trailers as seed, vehicles } from "@/lib/mock";
+import { BODY_TYPES, kg } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 
 export const Route = createFileRoute("/app/remolques")({ component: Remolques });
 
 function Remolques() {
-  const [list, setList] = useState(seed);
+  const { trailers, vehicles, snapshot } = useLegacyOperations();
+  const [list, setList] = useState(trailers);
   const [open, setOpen] = useState(false);
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (!snapshot || seeded.current) return;
+    seeded.current = true;
+    setList(trailers);
+  }, [snapshot, trailers]);
   return (
     <>
       <PageHeader

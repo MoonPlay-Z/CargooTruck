@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
 import { Check, Minus, Package, Plus, Scale } from "lucide-react";
-import { vehicles, kg } from "@/lib/mock";
+import { kg } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 import {
   PALLET_M3,
   SPACE_LEVELS,
@@ -39,6 +40,7 @@ const MODES: [Mode, string][] = [
 ];
 
 function Espacio() {
+  const { vehicles } = useLegacyOperations();
   const truck = vehicles[0]!;
   const [free, setFree] = useState(50);
   const [saved, setSaved] = useState<number | null>(null);

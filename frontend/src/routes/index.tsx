@@ -13,7 +13,6 @@ import {
   Check,
   ChevronDown,
 } from "lucide-react";
-import heroVideo from "@/assets/landing/truck_highway_forward.mp4.asset.json";
 import heroPoster from "@/assets/landing/truck_highway_poster.jpg";
 import heroBg from "@/assets/landing/hero_road_wide.jpg";
 import dockImg from "@/assets/landing/loading_dock.jpg";
@@ -288,14 +287,9 @@ function Index() {
             </div>
             <div className="relative">
               <div className="relative aspect-[5/4] overflow-hidden rounded-3xl border shadow-2xl">
-                <video
-                  src={heroVideo.url}
-                  poster={heroPoster}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  aria-label="Camión de carga en carretera venezolana"
+                <img
+                  src={heroPoster}
+                  alt="Camión de carga en carretera venezolana"
                   className="size-full object-cover"
                 />
                 <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-background/85 px-3 py-1 text-xs font-medium backdrop-blur">

@@ -30,9 +30,9 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Frontend runs on mock data in src/lib/mock.ts until the REST backend is wired; replace per screen, keep shapes. Why: backend not connected yet.
+- Pantallas operativas consultan `GET /operations/snapshot` vía `src/lib/operations.functions.ts` + `useLegacyOperations()` (`src/lib/live-data.ts`); `src/lib/mock.ts` queda sólo para catálogos y formateadores. Why: backend ya conectado; conservar las formas evita reescribir cada pantalla.
 - Money previews use src/lib/money.ts (35% advance of net); backend values are authoritative. Why: frontend must not decide financial results.
-- Role switcher in /app layout (src/lib/role.tsx) is demo-only; replace with JWT roles. Why: no login endpoint yet.
+- Role switcher in /app layout (src/lib/role.tsx) is demo-only; replace with JWT roles. Why: la sesión real ya llega por JWT en cookie HttpOnly (`getBackendSession`).
 - 3D uses React Three Fiber, loaded lazily on ssr:false routes (src/components/app/Truck3D.tsx). Why: WebGL is browser-only.
 - Backhaul matching preview lives in src/lib/routes.ts (pickup and drop on return path, in order, within free kg/m³). Why: one tested rule; backend stays authoritative.
 - Live map: Google Maps JS (src/components/app/LiveMap.tsx) + Routes API via server fn (src/lib/route.functions.ts); shared positions in vehicle_positions via server fns only (RLS no policies). Why: no login yet; keep keys server-side and table closed.

@@ -10,11 +10,12 @@ import {
   SelectInput,
   TextInput,
 } from "@/components/app/Field";
-import { members, shipments, vehicles, trailers } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 
 export const Route = createFileRoute("/app/viajes/nuevo")({ component: NuevoViaje });
 
 function NuevoViaje() {
+  const { members, shipments, vehicles, trailers } = useLegacyOperations();
   const nav = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const open = shipments.filter((s) => s.status !== "COMPLETED");

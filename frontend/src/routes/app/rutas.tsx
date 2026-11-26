@@ -10,8 +10,9 @@ import {
   SelectInput,
   TextInput,
 } from "@/components/app/Field";
-import { CITIES, matches, openRequests, returnTrucks, type Stop } from "@/lib/routes";
+import { CITIES, matches, type Request, type ReturnTruck, type Stop } from "@/lib/routes";
 import { usd } from "@/lib/mock";
+import { cityOf, useLegacyOperations } from "@/lib/live-data";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/rutas")({
@@ -210,7 +211,7 @@ function Builder() {
         {saved && (
           <p className="mt-3 flex items-center gap-2 text-sm">
             <Check className="size-4" />
-            Ruta guardada (demostración). El chofer verá las paradas en orden.
+            Ruta preparada. El guardado definitivo requiere el endpoint de rutas multipunto.
           </p>
         )}
       </Card>
@@ -219,7 +220,46 @@ function Builder() {
 }
 
 function Backhaul() {
+  const { snapshot, isLoading, error } = useLegacyOperations();
   const [assigned, setAssigned] = useState<Record<string, string>>({});
+  const vehiclesByPlate = new Map((snapshot?.vehicles ?? []).map((v) => [v.plate, v]));
+  const returnTrucks: ReturnTruck[] = (snapshot?.trips ?? [])
+    .filter((t) => t.status !== "DELIVERED" && t.vehicleId)
+    .map((t) => {
+      const vehicle = vehiclesByPlate.get(t.vehicleId!);
+      return {
+        id: t.id,
+        plate: t.vehicleId!,
+        driver: t.driverId ?? "—",
+        path: [cityOf(t.origin), cityOf(t.destination)],
+        freeKg: Number(vehicle?.maxWeightKg ?? 0),
+        freeM3: Number(vehicle?.maxVolumeM3 ?? 0),
+      };
+    });
+  const openRequests: Request[] = (snapshot?.shipments ?? [])
+    .filter((s) => s.status === "OPEN")
+    .map((s) => ({
+      id: s.id,
+      shipper: snapshot?.companyRif ?? "—",
+      from: cityOf(s.origin),
+      to: cityOf(s.destination),
+      kg: Number(s.weightKg),
+      m3: 0,
+      price: Number(s.offeredPriceUsd),
+    }));
+  if (isLoading) {
+    return <p className="text-sm text-muted-foreground">Consultando retornos y cargas…</p>;
+  }
+  if (error) {
+    return <p className="text-sm text-destructive">{error}</p>;
+  }
+  if (returnTrucks.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No hay viajes de retorno activos registrados en el backend.
+      </p>
+    );
+  }
   return (
     <div className="grid gap-6">
       {returnTrucks.map((t) => {

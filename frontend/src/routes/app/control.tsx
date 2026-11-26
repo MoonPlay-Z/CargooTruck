@@ -2,23 +2,29 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHeader, Stat } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { RouteMap } from "@/components/app/RouteMap";
-import { alerts, kycQueue, trips } from "@/lib/mock";
+import { useLegacyOperations } from "@/lib/live-data";
 
 export const Route = createFileRoute("/app/control")({ component: Control });
 
 function Control() {
+  const { alerts, kycQueue, trips, counts, isLoading, error } = useLegacyOperations();
+  const active = trips.filter((t) => t.status !== "DELIVERED");
+  const critical = alerts.filter((a) => a.level === "CRITICAL").length;
+  const progress = active.length > 0 ? Math.round(active[0]!.progress) : 0;
   return (
     <>
       <PageHeader eyebrow="Admin · en vivo" title="Torre de control" />
+      {isLoading && <p className="text-sm text-muted-foreground">Consultando la operación…</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
       <div className="grid gap-4 sm:grid-cols-4">
-        <Stat label="Viajes activos" value="3" />
-        <Stat label="Alertas críticas" value="1" />
-        <Stat label="Corredores bloqueados" value="0" />
+        <Stat label="Viajes activos" value={String(counts.activeTrips)} />
+        <Stat label="Alertas críticas" value={String(critical)} />
+        <Stat label="Corredores bloqueados" value={String(counts.activeBlocks)} />
         <Stat label="KYC pendiente" value={String(kycQueue.length)} />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="flex flex-col gap-4">
-          <RouteMap progress={41} className="h-80" />
+          <RouteMap progress={progress} className="h-80" />
           <div className="grid gap-3 sm:grid-cols-3">
             {trips
               .filter((t) => t.status !== "DELIVERED")
