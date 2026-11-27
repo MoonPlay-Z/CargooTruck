@@ -57,5 +57,10 @@ export function LeafletPicker({
     mapRef.current?.panTo([value.lat, value.lng]);
   }, [ready, value]);
 
-  return <div ref={el} className="h-full w-full rounded-xl bg-muted" />;
+  return (
+    <div
+      ref={el}
+      className="relative z-0 isolate h-full w-full overflow-hidden rounded-xl bg-muted"
+    />
+  );
 }

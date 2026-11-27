@@ -5,6 +5,8 @@ import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Card } from "@/components/app/Field";
 import { listShipments } from "@/lib/market.functions";
+import { distanceKm } from "@/lib/geo";
+import { SHIPMENT_STATUS_LABEL, labelOf } from "@/lib/labels";
 import { usd } from "@/lib/mock";
 
 export const Route = createFileRoute("/app/cargas/")({ component: Cargas });
@@ -12,6 +14,12 @@ export const Route = createFileRoute("/app/cargas/")({ component: Cargas });
 function Cargas() {
   const list = useServerFn(listShipments);
   const query = useQuery({ queryKey: ["backend-shipments", "mine"], queryFn: () => list() });
+  const userLocation = { lat: 10.1578, lng: -68.0061 };
+  const sortedShipments = (query.data ?? []).slice().sort((a, b) => {
+    const dA = distanceKm(userLocation, a.origin);
+    const dB = distanceKm(userLocation, b.origin);
+    return dA - dB;
+  });
 
   return (
     <>
@@ -38,21 +46,39 @@ function Cargas() {
         <Card className="text-sm text-muted-foreground">Aún no tienes cargas publicadas.</Card>
       )}
       <div className="grid gap-3">
-        {query.data?.map((shipment) => (
+        {sortedShipments.map((shipment) => (
           <Card key={shipment.id}>
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <div>
                 <p className="font-semibold">
-                  {shipment.origin.lat.toFixed(4)}, {shipment.origin.lng.toFixed(4)} →{" "}
-                  {shipment.destination.lat.toFixed(4)}, {shipment.destination.lng.toFixed(4)}
+                  {shipment.originAddress ||
+                    `${shipment.origin.lat.toFixed(4)}, ${shipment.origin.lng.toFixed(4)}`}{" "}
+                  →{" "}
+                  {shipment.destinationAddress ||
+                    `${shipment.destination.lat.toFixed(4)}, ${shipment.destination.lng.toFixed(4)}`}
                 </p>
                 <p className="text-sm text-muted-foreground">
+                  {shipment.productType ? `${shipment.productType} · ` : ""}
+                  {shipment.cargoQuantity ? `${shipment.cargoQuantity} und · ` : ""}
                   {shipment.requiredBodyType} · {Number(shipment.weightKg).toLocaleString("es-VE")}{" "}
                   kg · {new Date(shipment.pickupWindowStart).toLocaleString("es-VE")}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Estado: {shipment.status}
-                  {shipment.matchedTripId ? ` · Viaje ${shipment.matchedTripId}` : ""}
+                  Estado: {labelOf(SHIPMENT_STATUS_LABEL, shipment.status)} ·{" "}
+                  {shipment.tripModality === "ROUND_TRIP" ? "Viaje Redondo" : "Solo Ida"}
+                  {shipment.allowSharedSpace ? " · Comparte espacio restante" : ""}
+                  {shipment.matchedTripId ? (
+                    <>
+                      {" · "}
+                      <Link
+                        to="/app/viajes/$tripId"
+                        params={{ tripId: shipment.matchedTripId }}
+                        className="underline"
+                      >
+                        Ver viaje {shipment.matchedTripId.slice(0, 8)}
+                      </Link>
+                    </>
+                  ) : null}
                 </p>
               </div>
               <p className="font-display text-lg font-semibold">

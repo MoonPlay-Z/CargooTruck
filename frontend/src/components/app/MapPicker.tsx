@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Field, GhostButton, TextInput } from "@/components/app/Field";
 import { LeafletPicker } from "./LeafletPicker";
-import { MapNotice } from "./MapNotice";
+import { GoogleMapsMobileLink, MapNotice } from "./MapNotice";
 import { useMaps } from "./use-maps";
 import type { LatLngLiteral, MapsMap, MapsMarker } from "./google-maps.types";
 
@@ -147,6 +147,14 @@ export function MapPicker({
           />
         )}
       </div>
+      {value && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>
+            OpenStreetMap · {value.lat.toFixed(5)}, {value.lng.toFixed(5)}
+          </span>
+          <GoogleMapsMobileLink point={value} label="Abrir punto en Google Maps" />
+        </div>
+      )}
       {googleNotice && (
         <ManualPoint key={`${center.lat},${center.lng}`} center={center} onPick={onPick} />
       )}

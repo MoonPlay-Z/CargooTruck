@@ -1,3 +1,24 @@
+export function googleMapsPointUrl(point: { lat: number; lng: number }): string {
+  return `https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lng}`;
+}
+
+export function googleMapsDirectionsUrl(
+  origin: { lat: number; lng: number },
+  destination: { lat: number; lng: number },
+  waypoints?: readonly { lat: number; lng: number }[],
+): string {
+  const params = new URLSearchParams({
+    api: "1",
+    origin: `${origin.lat},${origin.lng}`,
+    destination: `${destination.lat},${destination.lng}`,
+    travelmode: "driving",
+  });
+  if (waypoints && waypoints.length > 0) {
+    params.set("waypoints", waypoints.map((w) => `${w.lat},${w.lng}`).join("|"));
+  }
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
 // Distancia en km entre dos puntos (fórmula de Haversine).
 export function distanceKm(
   a: { lat: number; lng: number },

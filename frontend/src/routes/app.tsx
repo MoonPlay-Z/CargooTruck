@@ -30,11 +30,13 @@ import {
   MapPinned,
   LocateFixed,
   Globe,
+  Bell,
 } from "lucide-react";
 import { RoleContext } from "@/lib/role";
 import { ROLE_LABEL, type Role } from "@/lib/mock";
 import { cn } from "@/lib/utils";
 import { getBackendSession, logoutFromBackend } from "@/lib/backend.functions";
+import { PermissionsGateModal } from "@/components/app/PermissionsGateModal";
 
 export const Route = createFileRoute("/app")({
   // Conserva el destino (p. ej. el viaje abierto desde un QR) para volver a él
@@ -57,6 +59,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/app/cargas", label: "Mis cargas", icon: Package },
     { to: "/app/reservas", label: "Reservas", icon: ClipboardCheck },
     { to: "/app/viajes", label: "Seguimiento", icon: RouteIcon },
+    { to: "/app/rastreo", label: "Rastreo y flota", icon: Radar },
   ],
   OWNER: [
     { to: "/app", label: "Dashboard", icon: LayoutDashboard },
@@ -68,18 +71,24 @@ const NAV: Record<Role, NavItem[]> = {
     { to: "/app/viajes", label: "Viajes", icon: RouteIcon },
     { to: "/app/rutas", label: "Rutas y retornos", icon: MapPinned },
     { to: "/app/gps", label: "Vehículos en vivo", icon: LocateFixed },
+    { to: "/app/rastreo", label: "Rastreo y flota", icon: Radar },
+    { to: "/app/notificaciones", label: "Notificaciones", icon: Bell },
     { to: "/app/cargas", label: "Reservas y backhaul", icon: Package },
     { to: "/app/escrow", label: "Escrow y retiros", icon: Wallet },
   ],
   DRIVER: [
-    { to: "/app/viajes/TR-2041", label: "Viaje activo", icon: Navigation },
+    { to: "/app/viajes", label: "Viajes asignados", icon: Navigation },
+    { to: "/app/notificaciones", label: "Notificaciones", icon: Bell },
+    { to: "/app/mercado", label: "Mercado global", icon: Globe },
     { to: "/app/gps", label: "Modo ruta GPS", icon: LocateFixed },
+    { to: "/app/rastreo", label: "Rastreo y flota", icon: Radar },
     { to: "/app/espacio", label: "Espacio libre", icon: Boxes },
-    { to: "/app/viajes", label: "Mis viajes", icon: RouteIcon },
   ],
   ADMIN: [
     { to: "/app/control", label: "Torre de control", icon: Radar },
+    { to: "/app/mercado", label: "Mercado global", icon: Globe },
     { to: "/app/viajes", label: "Viajes y alertas", icon: RouteIcon },
+    { to: "/app/rastreo", label: "Rastreo y flota", icon: LocateFixed },
     { to: "/app/anomalias", label: "Anomalías", icon: AlertTriangle },
     { to: "/app/seguridad", label: "Seguridad", icon: ShieldAlert },
     { to: "/app/kyc", label: "Aprobación KYC", icon: ShieldCheck },
@@ -103,7 +112,7 @@ function AppLayout() {
   const logout = useServerFn(logoutFromBackend);
 
   const sidebar = (
-    <aside className="flex h-full w-64 flex-col bg-sidebar p-4 text-sidebar-foreground">
+    <aside className="flex h-full w-64 flex-col overflow-y-auto bg-sidebar p-4 text-sidebar-foreground">
       <Link to="/" className="flex items-center gap-2 px-2 py-3">
         <span className="grid size-8 place-items-center rounded-lg bg-sidebar-primary font-display text-sm font-bold text-sidebar-primary-foreground">
           CT
@@ -116,9 +125,7 @@ function AppLayout() {
             item.to === "/app"
               ? pathname === "/app" || pathname === "/app/"
               : pathname === item.to ||
-                (item.to !== "/app/viajes/TR-2041" &&
-                  pathname.startsWith(item.to + "/") &&
-                  item.to !== "/app/viajes") ||
+                (pathname.startsWith(item.to + "/") && item.to !== "/app/viajes") ||
                 pathname === item.to;
           return (
             <Link
@@ -158,10 +165,11 @@ function AppLayout() {
 
   return (
     <RoleContext.Provider value={{ role }}>
+      <PermissionsGateModal />
       <div className="flex min-h-screen bg-background">
         <div className="sticky top-0 hidden h-screen lg:block">{sidebar}</div>
         {open && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 z-[2000] flex lg:hidden">
             {sidebar}
             <button
               aria-label="Cerrar menú"

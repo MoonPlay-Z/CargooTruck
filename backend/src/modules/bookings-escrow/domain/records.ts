@@ -1,4 +1,10 @@
-import { BookingMode, BookingStatus, EscrowStatus, ShipmentRequestStatus } from '@shared/domain';
+import {
+  BookingMode,
+  BookingStatus,
+  EscrowStatus,
+  ShipmentRequestStatus,
+  TripModality,
+} from '@shared/domain';
 
 /** Registros planos ya normalizados (la capa de dominio no conoce columnas SQL). */
 export interface ShipmentRequestRecord {
@@ -14,6 +20,7 @@ export interface ShipmentRequestRecord {
   readonly offeredPriceUsd: string;
   readonly status: ShipmentRequestStatus;
   readonly matchedTripId: string | null;
+  readonly tripModality?: TripModality;
 }
 
 export interface BookingRecord {

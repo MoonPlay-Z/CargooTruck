@@ -28,6 +28,7 @@ const Trailer = z.object({
 const Member = z.object({
   id: z.string(),
   userCedula: z.string(),
+  fullName: z.string().nullable().optional(),
   companyRole: z.string(),
   licenseGrade: z.string().nullable(),
   driverStatus: z.string(),
@@ -49,6 +50,9 @@ const Trip = z.object({
   originalEta: z.string().nullable(),
   adjustedEta: z.string().nullable(),
   createdAt: z.string(),
+  sharedSpaceEnabled: z.boolean().optional(),
+  sharedAvailableWeightKg: z.string().nullable().optional(),
+  sharedAvailableVolumeM3: z.string().nullable().optional(),
 });
 
 const Booking = z.object({
@@ -74,6 +78,12 @@ const Shipment = z.object({
   pickupWindowEnd: z.string(),
   matchedTripId: z.string().nullable(),
   createdAt: z.string(),
+  shipperName: z.string().nullable().optional(),
+  originAddress: z.string().nullable().optional(),
+  destinationAddress: z.string().nullable().optional(),
+  productType: z.string().nullable().optional(),
+  cargoQuantity: z.number().nullable().optional(),
+  allowSharedSpace: z.boolean().optional(),
 });
 
 const Balance = z
@@ -185,3 +195,131 @@ export const getOperationsSnapshot = createServerFn({ method: "GET" }).handler(a
   const token = await requireAccessToken();
   return OperationsSnapshot.parse(await backendGet("/operations/snapshot", token));
 });
+
+const TrackingConfig = z.object({
+  trackingEnabled: z.boolean(),
+  shareLiveLocation: z.boolean(),
+  showAffiliation: z.boolean(),
+  showTruckAvailability: z.boolean(),
+  refreshIntervalSec: z.number(),
+  updatedAt: z.string().nullable(),
+});
+
+const TrackedUser = z.object({
+  cedula: z.string(),
+  fullName: z.string().nullable(),
+  globalRole: z.string(),
+  affiliation: z.enum(["FREELANCER", "CARRIER_COMPANY", "SHIPPER", "ADMIN"]),
+  carrierCompanyRif: z.string().nullable(),
+  carrierCompanyName: z.string().nullable(),
+  isFreelanceSolo: z.boolean(),
+  companyRole: z.string().nullable(),
+  driverStatus: z.string().nullable(),
+  shareLiveLocation: z.boolean(),
+});
+
+const TrackedTruck = z.object({
+  plate: z.string(),
+  bodyType: z.string(),
+  maxWeightKg: z.string(),
+  maxVolumeM3: z.string().nullable(),
+  isTractor: z.boolean(),
+  operationalStatus: z.string(),
+  availabilityStatus: z.enum(["AVAILABLE", "PENDING_DELIVERY", "UNAVAILABLE"]),
+  tripPhase: z.enum(["SALIDA", "REGRESANDO", "EN_BASE"]),
+  carrierCompanyRif: z.string(),
+  carrierCompanyName: z.string().nullable(),
+  isFreelanceSolo: z.boolean(),
+  driverCedula: z.string().nullable(),
+  driverName: z.string().nullable(),
+  activeTripId: z.string().nullable(),
+  activeTripStatus: z.string().nullable(),
+  shipmentRequestId: z.string().nullable(),
+  location: Point.nullable(),
+  lastHeartbeatAt: z.string().nullable(),
+});
+
+const CarrierOffice = z.object({
+  companyRif: z.string(),
+  companyName: z.string().nullable(),
+  officeAddress: z.string().nullable(),
+  location: Point,
+});
+
+export const TrackingDirectory = z.object({
+  generatedAt: z.string(),
+  config: TrackingConfig,
+  users: z.array(TrackedUser),
+  trucks: z.array(TrackedTruck),
+  offices: z.array(CarrierOffice),
+});
+
+export type TrackingDirectoryView = z.infer<typeof TrackingDirectory>;
+export type TrackingConfigView = z.infer<typeof TrackingConfig>;
+
+const UpdateTrackingConfigInput = z.object({
+  trackingEnabled: z.boolean().optional(),
+  shareLiveLocation: z.boolean().optional(),
+  showAffiliation: z.boolean().optional(),
+  showTruckAvailability: z.boolean().optional(),
+  refreshIntervalSec: z.number().int().min(5).max(300).optional(),
+});
+
+export const getTrackingDirectory = createServerFn({ method: "GET" }).handler(async () => {
+  const { backendGet } = await import("./backend-api.server");
+  const token = await requireAccessToken();
+  return TrackingDirectory.parse(await backendGet("/operations/tracking", token));
+});
+
+export const updateTrackingConfig = createServerFn({ method: "POST" })
+  .inputValidator(UpdateTrackingConfigInput)
+  .handler(async ({ data }) => {
+    const { backendRequest } = await import("./backend-api.server");
+    const token = await requireAccessToken();
+    const res = await backendRequest(
+      "/operations/tracking/config",
+      { method: "PATCH", body: JSON.stringify(data) },
+      token,
+    );
+    return TrackingConfig.parse(res);
+  });
+
+const SendTelemetryInput = z.object({
+  vehicleId: z.string().regex(/^[A-Z0-9]{5,10}$/),
+  tripId: z.string().min(1),
+  driverId: z.string().min(1),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  speedKmh: z.number().min(0),
+  heading: z.number().int().min(0).max(360).optional(),
+  batteryPct: z.number().int().min(0).max(100).optional(),
+  timestamp: z.string(),
+});
+
+export const sendTelemetry = createServerFn({ method: "POST" })
+  .inputValidator(SendTelemetryInput)
+  .handler(async ({ data }) => {
+    const { backendPost } = await import("./backend-api.server");
+    const token = await requireAccessToken();
+    const res = await backendPost("/telemetry", data, token);
+    return z.object({ status: z.string() }).parse(res);
+  });
+
+const UpdateCarrierOfficeInput = z.object({
+  officeAddress: z.string().max(240).nullable().optional(),
+  lat: z.number().min(-90).max(90).nullable().optional(),
+  lng: z.number().min(-180).max(180).nullable().optional(),
+});
+
+export const updateCarrierOffice = createServerFn({ method: "POST" })
+  .inputValidator(UpdateCarrierOfficeInput)
+  .handler(async ({ data }) => {
+    const { backendRequest } = await import("./backend-api.server");
+    const token = await requireAccessToken();
+    const res = await backendRequest(
+      "/operations/tracking/office",
+      { method: "PATCH", body: JSON.stringify(data) },
+      token,
+    );
+    return CarrierOffice.nullable().parse(res);
+  });

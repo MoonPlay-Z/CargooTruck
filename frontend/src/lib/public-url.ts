@@ -21,6 +21,11 @@ export function driverUrl(base: string, tripId?: string): string {
   return `${base}${driverPath(tripId)}`;
 }
 
+/** Enlace directo al login móvil del chofer con retorno al modo ruta GPS. */
+export function driverLoginUrl(base: string): string {
+  return `${base}/login?next=${encodeURIComponent("/app/gps")}`;
+}
+
 /** `localhost`/`127.0.0.1` sólo son alcanzables desde el propio equipo. */
 export function isLoopbackUrl(url: string): boolean {
   return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(url);

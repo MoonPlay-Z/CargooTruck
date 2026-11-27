@@ -1,16 +1,60 @@
 # CargooTruck
 
-Plataforma **CargooTruck**: emparejamiento de viajes de carga con retorno,
-con verificación de identidad y KYC documental.
+> Plataforma de **emparejamiento de viajes de carga con retorno**, con
+> verificación de identidad y **KYC documental**, **backhaul matching**,
+> **pool booking**, **bookings + escrow**, **GPS + PostGIS** y
+> **rastreo en vivo**. App web + app Android.
+
+## Acerca del proyecto
+
+**CargooTruck** conecta transportistas, choferes, cargadores y administradores
+para mover carga eficientemente en ambos sentidos de una ruta: el viaje de ida
+y el **retorno** (backhaul), reduciendo kilometraje vacío.
+
+**Qué hace**
+
+- **Identidad y KYC**: cédula venezolana `V/E`, RIF `J/G/P`, consulta a
+  `api.cedula.com.ve`, RIF registry **SENIAT** (3 pasos con CAPTCHA humano,
+  sin evasión; `rif-registry`), documentos KYC con revisión ADMIN
+  (`compliance_documents`) y **flujo de acceso por OpenStreetMap** en backend
+  (desactivado en la interfaz; próximo paso **Google/Apple**).
+- **Gestión de flota**: empresas, choferes, vehículos (`CHUTO`, `GANDOLA`,
+  `CAVA`; grados de licencia `3ER_GRADO`, `4TO_GRADO`, `5TO_GRADO`,
+  `TITULO_SUPERIOR`).
+- **Cargas y viajes**: publicar/reservar carga, propuestas, `MarketMatching`,
+  **backhaul matching** (retorno dentro de kg/m³ libres, en orden), **pool
+  booking**, `operations-readmodel`, espacios, tracking.
+- **Bookings + escrow**: saldo **35%** por adelantado sobre el neto, `Money`
+  en céntimos enteros (`NUMERIC(14,2)`, nunca floats), liquidaciones,
+  `complete-delivery-with-pod`, outbox transaccional.
+- **GPS + PostGIS**: `GEOGRAPHY`, SRID 4326, **Socket.IO** tiempo real,
+  `/operations/snapshot`, mapa (Google con fallback **Leaflet + OSM** sin clave).
+- **Anomalías**, workers (BullMQ, MQTT, outbox relay, backhaul/matching/pool).
+- **App Android** (`mobile/android`): WebView a pantalla completa, splash
+  propio, inicio directo en `/login`, **huella**, etc.
+
+**Arquitectura**: backend **NestJS** + TypeScript estricto, **Clean
+Architecture / DDD ligero** (`domain`/`application`/`infrastructure`/
+`presentation`, sin acoplar `domain` a NestJS/TypeORM/pg), PostgreSQL 16 +
+PostGIS 3.4, Redis + BullMQ, MQTT, **migraciones SQL propias** (`0XX_*.sql`,
+checksums SHA-256; `synchronize:false`, `entities:[]`), **Outbox** + eventos
+de dominio, `runInTransaction()`, nada de HTTP dentro de transacciones.
+Frontend **TanStack Start + Vite** (SSR, server functions, cookie httpOnly
+`srv_access_token`, `useLegacyOperations` sobre `/operations/snapshot`).
+App Android **Java puro**, sin AndroidX.
+
+**Idioma**: identificadores/ficheros en inglés; comentarios, tests, dominio y
+documentación en **español**; constantes de dominio en español. Node 20.
 
 ## Estructura
 
-- `backend/` — API NestJS (TypeScript estricto, Clean Architecture / DDD ligero).
-  PostgreSQL 16 + PostGIS 3.4, Redis + BullMQ, MQTT, Socket.IO, Outbox transaccional.
-  Fases 0–5, `api.cedula.com.ve` (cédulas `V/E`), `rif-registry` (SENIAT, RIF `J/G/P`)
-  y KYC documental (`compliance_documents`).
-- `frontend/` — interfaz TanStack Start + Vite.
-- `AGENTS.md`, `ESTRUCTURA_FRONTEND.md` — guías del repositorio.
+- `backend/` — API NestJS (Clean Architecture / DDD ligero). PostgreSQL 16 +
+  PostGIS 3.4, Redis + BullMQ, MQTT, Socket.IO, Outbox transaccional. Fases 0–5.
+- `frontend/` — interfaz TanStack Start + Vite. 13 pantallas + `/login`.
+- `mobile/android/` — app Android nativa (Java, Gradle 8.12 + AGP 8.9.1,
+  `com.cargootruck.app`, sin dependencias externas). Ver § "App Android (APK)".
+- `AGENTS.md`, `backend/.cursorrules`, `ESTRUCTURA_FRONTEND.md`, `STACK_CV.md`
+  — guías del repositorio.
 - `index.php` — referencia PHP original de consulta al SENIAT (sólo documental).
 
 ## Arranque del backend

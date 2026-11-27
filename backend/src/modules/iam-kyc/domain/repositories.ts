@@ -27,6 +27,41 @@ export interface IUserRepository {
   findByIdentifier(identifier: string): Promise<User | null>;
 }
 
+/* ── Acceso con OpenStreetMap (OAuth 2.0) ──────────────────────────────────── */
+
+/** Vínculo ya resuelto entre una cuenta de OSM y una cédula de CargooTruck. */
+export interface OsmLink {
+  readonly osmUserId: string;
+  readonly displayName: string;
+}
+
+/**
+ * Persistencia efímera del flujo OAuth: `state`, tokens de vinculación y
+ * tickets de sesión. Los tres se guardan HASHEADOS y se consumen una sola vez.
+ */
+export interface IOsmAuthRepository {
+  createState(tokenHash: string, expiresAt: Date): Promise<void>;
+  /** `true` si el state existía, no había caducado y se eliminó en la misma operación. */
+  consumeState(tokenHash: string, now: Date): Promise<boolean>;
+
+  createLinkToken(
+    tokenHash: string,
+    osmUserId: string,
+    displayName: string,
+    expiresAt: Date,
+  ): Promise<void>;
+  consumeLinkToken(tokenHash: string, now: Date): Promise<OsmLink | null>;
+
+  createTicket(tokenHash: string, userCedula: string, expiresAt: Date): Promise<void>;
+  findTicket(tokenHash: string, now: Date): Promise<string | null>;
+  consumeTicket(tokenHash: string, now: Date): Promise<boolean>;
+
+  findCedulaByOsmId(osmUserId: string): Promise<string | null>;
+  findLinkByCedula(cedula: string): Promise<OsmLink | null>;
+  link(link: OsmLink, cedula: string, at: Date): Promise<void>;
+  touchLogin(cedula: string, at: Date): Promise<void>;
+}
+
 export interface ICarrierCompanyRepository {
   insert(company: CarrierCompany): Promise<void>;
   findByRif(rif: string): Promise<CarrierCompany | null>;
@@ -47,6 +82,12 @@ export interface ICarrierCompanyMemberRepository {
   findRolesForUser(companyRif: string, userCedula: string): Promise<readonly string[]>;
   listActiveForUser(userCedula: string): Promise<readonly CarrierMembershipAuthContext[]>;
   setVerification(id: string, status: 'VERIFIED' | 'REJECTED', at: Date): Promise<void>;
+  updateReturnPreferences?(
+    companyRif: string,
+    userCedula: string,
+    acceptsExtendedDetours: boolean,
+    maxDetourKm: string,
+  ): Promise<void>;
 }
 
 export interface CarrierMembershipAuthContext {

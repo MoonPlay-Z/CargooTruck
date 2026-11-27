@@ -1,5 +1,5 @@
 import { TxContext } from '@shared/application/ports/transaction-manager.interface';
-import { BookingMode, BookingStatus } from '@shared/domain';
+import { BookingMode, BookingStatus, TripModality } from '@shared/domain';
 import {
   BalanceRecord,
   BookingRecord,
@@ -26,6 +26,12 @@ export interface NewShipmentRequest {
   readonly pickupWindowStart: Date;
   readonly pickupWindowEnd: Date;
   readonly offeredPriceUsd: string;
+  readonly tripModality?: TripModality;
+  readonly originAddress?: string | null;
+  readonly destinationAddress?: string | null;
+  readonly productType?: string | null;
+  readonly cargoQuantity?: number | null;
+  readonly allowSharedSpace?: boolean;
 }
 
 export interface NewBooking {

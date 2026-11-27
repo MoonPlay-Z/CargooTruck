@@ -25,7 +25,7 @@ export class ListShipmentRequestsUseCase
     if (input.actor.globalRole === GlobalRole.SHIPPER && input.actor.companyId !== null) {
       return this.queries.listByShipper(input.actor.companyId);
     }
-    if (input.actor.globalRole === GlobalRole.CARRIER_MEMBER) {
+    if (input.actor.globalRole === GlobalRole.CARRIER_MEMBER || input.actor.globalRole === GlobalRole.ADMIN) {
       return this.queries.listOpen();
     }
     throw new ForbiddenGlobalRoleError([GlobalRole.SHIPPER, GlobalRole.CARRIER_MEMBER]);

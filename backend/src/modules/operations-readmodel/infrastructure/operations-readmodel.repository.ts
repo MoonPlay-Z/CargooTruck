@@ -1,13 +1,19 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { DATA_SOURCE } from '@shared/infrastructure/persistence/data-source';
-import { IOperationsReadModel } from '../application/ports';
+import {
+  IOperationsReadModel,
+  UpdateCarrierOfficeInput,
+  UpdateTrackingConfigInput,
+} from '../application/ports';
 import {
   AnomalyView,
   BalanceMovementView,
   BalanceView,
   BookingView,
+  CarrierOfficeView,
   CorridorBlockView,
+  DriverAffiliation,
   GeoPointView,
   KycView,
   MemberView,
@@ -15,8 +21,14 @@ import {
   RoadClosureView,
   ShipmentView,
   TelemetryView,
+  TrackedTruckView,
+  TrackedUserView,
+  TrackingConfigView,
+  TrackingDirectoryView,
   TrailerView,
+  TripPhaseStatus,
   TripView,
+  TruckAvailabilityStatus,
   VehicleView,
 } from '../domain';
 
@@ -109,17 +121,19 @@ export class OperationsReadModelRepository implements IOperationsReadModel {
   }
 
   private async members(companyRif: string | null): Promise<readonly MemberView[]> {
-    const where = companyRif === null ? '' : ' WHERE company_id = $1';
+    const where = companyRif === null ? '' : ' WHERE m.company_id = $1';
     const rows = await this.rows(
-      `SELECT id, user_id, company_role, license_grade, driver_status,
-              verification_status, is_active
-         FROM carrier_company_members${where}
-        ORDER BY created_at LIMIT 200`,
+      `SELECT m.id, m.user_id, u.full_name, m.company_role, m.license_grade, m.driver_status,
+              m.verification_status, m.is_active
+         FROM carrier_company_members m
+         LEFT JOIN users u ON u.cedula = m.user_id${where}
+        ORDER BY m.created_at LIMIT 200`,
       companyRif === null ? [] : [companyRif],
     );
     return rows.map((r) => ({
       id: str(r.id),
       userCedula: str(r.user_id),
+      fullName: nullableStr(r.full_name),
       companyRole: str(r.company_role),
       licenseGrade: nullableStr(r.license_grade),
       driverStatus: str(r.driver_status),
@@ -129,10 +143,16 @@ export class OperationsReadModelRepository implements IOperationsReadModel {
   }
 
   private async trips(companyRif: string | null): Promise<readonly TripView[]> {
-    const where = companyRif === null ? '' : ' WHERE carrier_company_id = $1';
+    const where =
+      companyRif === null
+        ? ''
+        : ' WHERE carrier_company_id = $1 OR shared_space_enabled = true';
     const rows = await this.rows(
       `SELECT id, status, trip_type, vehicle_id, trailer_id, driver_id,
               shipment_request_id, start_at, original_eta, adjusted_eta, created_at,
+              shared_space_enabled,
+              shared_available_weight_kg::text AS shared_available_weight_kg,
+              shared_available_volume_m3::text AS shared_available_volume_m3,
               ST_Y(origin_point::geometry) AS o_lat, ST_X(origin_point::geometry) AS o_lng,
               ST_Y(destination_point::geometry) AS d_lat,
               ST_X(destination_point::geometry) AS d_lng
@@ -154,6 +174,9 @@ export class OperationsReadModelRepository implements IOperationsReadModel {
       originalEta: iso(r.original_eta),
       adjustedEta: iso(r.adjusted_eta),
       createdAt: iso(r.created_at) ?? '',
+      sharedSpaceEnabled: r.shared_space_enabled === true,
+      sharedAvailableWeightKg: nullableStr(r.shared_available_weight_kg),
+      sharedAvailableVolumeM3: nullableStr(r.shared_available_volume_m3),
     }));
   }
 
@@ -183,16 +206,20 @@ export class OperationsReadModelRepository implements IOperationsReadModel {
     const where =
       companyRif === null
         ? ''
-        : " WHERE shipper_id = $1 OR status = 'OPEN'";
+        : " WHERE sr.shipper_id = $1 OR sr.status = 'OPEN'";
     const rows = await this.rows(
-      `SELECT id, status, required_body_type, weight_kg::text AS weight_kg,
-              offered_price_usd::text AS offered_price_usd,
-              pickup_window_start, pickup_window_end, matched_trip_id, created_at,
-              ST_Y(origin_point::geometry) AS o_lat, ST_X(origin_point::geometry) AS o_lng,
-              ST_Y(destination_point::geometry) AS d_lat,
-              ST_X(destination_point::geometry) AS d_lng
-         FROM shipment_requests${where}
-        ORDER BY created_at DESC LIMIT 100`,
+      `SELECT sr.id, sr.status, sr.required_body_type, sr.weight_kg::text AS weight_kg,
+              sr.offered_price_usd::text AS offered_price_usd,
+              sr.pickup_window_start, sr.pickup_window_end, sr.matched_trip_id, sr.created_at,
+              ls.legal_name AS shipper_name,
+              sr.origin_address, sr.destination_address, sr.product_type,
+              sr.cargo_quantity, sr.allow_shared_space,
+              ST_Y(sr.origin_point::geometry) AS o_lat, ST_X(sr.origin_point::geometry) AS o_lng,
+              ST_Y(sr.destination_point::geometry) AS d_lat,
+              ST_X(sr.destination_point::geometry) AS d_lng
+         FROM shipment_requests sr
+         LEFT JOIN legal_subjects ls ON ls.rif = sr.shipper_id${where}
+        ORDER BY sr.created_at DESC LIMIT 100`,
       companyRif === null ? [] : [companyRif],
     );
     return rows.map((r) => ({
@@ -207,6 +234,15 @@ export class OperationsReadModelRepository implements IOperationsReadModel {
       pickupWindowEnd: iso(r.pickup_window_end) ?? '',
       matchedTripId: nullableStr(r.matched_trip_id),
       createdAt: iso(r.created_at) ?? '',
+      shipperName: nullableStr(r.shipper_name),
+      originAddress: nullableStr(r.origin_address),
+      destinationAddress: nullableStr(r.destination_address),
+      productType: nullableStr(r.product_type),
+      cargoQuantity:
+        r.cargo_quantity === null || r.cargo_quantity === undefined
+          ? null
+          : Number(r.cargo_quantity),
+      allowSharedSpace: r.allow_shared_space === true,
     }));
   }
 
@@ -416,6 +452,280 @@ export class OperationsReadModelRepository implements IOperationsReadModel {
       corridorBlocks,
       roadClosures,
       kyc,
+    };
+  }
+
+  private async getTrackingConfig(userCedula: string): Promise<TrackingConfigView> {
+    const rows = await this.rows(
+      `SELECT tracking_enabled, share_live_location, show_affiliation,
+              show_truck_availability, refresh_interval_sec, updated_at
+         FROM user_tracking_settings
+        WHERE user_cedula = $1
+        LIMIT 1`,
+      [userCedula],
+    );
+    const r = rows[0];
+    if (r === undefined) {
+      return {
+        trackingEnabled: true,
+        shareLiveLocation: true,
+        showAffiliation: true,
+        showTruckAvailability: true,
+        refreshIntervalSec: 15,
+        updatedAt: null,
+      };
+    }
+    return {
+      trackingEnabled: bool(r.tracking_enabled),
+      shareLiveLocation: bool(r.share_live_location),
+      showAffiliation: bool(r.show_affiliation),
+      showTruckAvailability: bool(r.show_truck_availability),
+      refreshIntervalSec: num(r.refresh_interval_sec),
+      updatedAt: iso(r.updated_at),
+    };
+  }
+
+  public async updateTrackingConfig(
+    userCedula: string,
+    input: UpdateTrackingConfigInput,
+  ): Promise<TrackingConfigView> {
+    const current = await this.getTrackingConfig(userCedula);
+    const next = {
+      trackingEnabled: input.trackingEnabled ?? current.trackingEnabled,
+      shareLiveLocation: input.shareLiveLocation ?? current.shareLiveLocation,
+      showAffiliation: input.showAffiliation ?? current.showAffiliation,
+      showTruckAvailability: input.showTruckAvailability ?? current.showTruckAvailability,
+      refreshIntervalSec: input.refreshIntervalSec ?? current.refreshIntervalSec,
+    };
+    const rows = await this.rows(
+      `INSERT INTO user_tracking_settings
+         (user_cedula, tracking_enabled, share_live_location, show_affiliation,
+          show_truck_availability, refresh_interval_sec, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now())
+       ON CONFLICT (user_cedula) DO UPDATE
+         SET tracking_enabled        = EXCLUDED.tracking_enabled,
+             share_live_location     = EXCLUDED.share_live_location,
+             show_affiliation        = EXCLUDED.show_affiliation,
+             show_truck_availability = EXCLUDED.show_truck_availability,
+             refresh_interval_sec    = EXCLUDED.refresh_interval_sec,
+             updated_at              = now()
+       RETURNING tracking_enabled, share_live_location, show_affiliation,
+                 show_truck_availability, refresh_interval_sec, updated_at`,
+      [
+        userCedula,
+        next.trackingEnabled,
+        next.shareLiveLocation,
+        next.showAffiliation,
+        next.showTruckAvailability,
+        next.refreshIntervalSec,
+      ],
+    );
+    const r = rows[0]!;
+    return {
+      trackingEnabled: bool(r.tracking_enabled),
+      shareLiveLocation: bool(r.share_live_location),
+      showAffiliation: bool(r.show_affiliation),
+      showTruckAvailability: bool(r.show_truck_availability),
+      refreshIntervalSec: num(r.refresh_interval_sec),
+      updatedAt: iso(r.updated_at),
+    };
+  }
+
+  private async trackedUsers(): Promise<readonly TrackedUserView[]> {
+    const rows = await this.rows(
+      `SELECT u.cedula, u.full_name, u.global_role,
+              m.company_id AS carrier_company_rif,
+              ls.legal_name AS carrier_company_name,
+              COALESCE(cc.is_freelance_solo, false) AS is_freelance_solo,
+              m.company_role, m.driver_status,
+              COALESCE(uts.share_live_location, true) AS share_live_location
+         FROM users u
+         LEFT JOIN user_tracking_settings uts ON uts.user_cedula = u.cedula
+         LEFT JOIN carrier_company_members m ON m.user_id = u.cedula AND m.is_active = true
+         LEFT JOIN carrier_companies cc ON cc.rif = m.company_id
+         LEFT JOIN legal_subjects ls ON ls.rif = cc.rif
+        WHERE u.is_active = true
+          AND COALESCE(uts.tracking_enabled, true) = true
+        ORDER BY u.created_at DESC
+        LIMIT 200`,
+    );
+    return rows.map((r) => {
+      const globalRole = str(r.global_role);
+      const isFreelance = bool(r.is_freelance_solo);
+      const affiliation: DriverAffiliation =
+        globalRole === 'ADMIN'
+          ? 'ADMIN'
+          : globalRole === 'SHIPPER'
+            ? 'SHIPPER'
+            : isFreelance
+              ? 'FREELANCER'
+              : 'CARRIER_COMPANY';
+      return {
+        cedula: str(r.cedula),
+        fullName: nullableStr(r.full_name),
+        globalRole,
+        affiliation,
+        carrierCompanyRif: nullableStr(r.carrier_company_rif),
+        carrierCompanyName: nullableStr(r.carrier_company_name),
+        isFreelanceSolo: isFreelance,
+        companyRole: nullableStr(r.company_role),
+        driverStatus: nullableStr(r.driver_status),
+        shareLiveLocation: bool(r.share_live_location),
+      };
+    });
+  }
+
+  private async trackedTrucks(): Promise<readonly TrackedTruckView[]> {
+    const rows = await this.rows(
+      `SELECT v.plate, v.body_type, v.max_weight_kg::text AS max_weight_kg,
+              v.max_volume_m3::text AS max_volume_m3, v.is_tractor,
+              v.operational_status, v.company_id AS carrier_company_rif,
+              ls.legal_name AS carrier_company_name,
+              COALESCE(cc.is_freelance_solo, false) AS is_freelance_solo,
+              v.last_heartbeat_at,
+              ST_Y(v.current_location::geometry) AS lat,
+              ST_X(v.current_location::geometry) AS lng,
+              t.id AS active_trip_id, t.status AS active_trip_status,
+              t.trip_type AS active_trip_type,
+              t.shipment_request_id,
+              m.operational_phase AS driver_operational_phase,
+              u.cedula AS driver_cedula, u.full_name AS driver_name
+         FROM vehicles v
+         LEFT JOIN carrier_companies cc ON cc.rif = v.company_id
+         LEFT JOIN legal_subjects ls ON ls.rif = cc.rif
+         LEFT JOIN LATERAL (
+           SELECT id, status, trip_type, shipment_request_id, driver_id
+             FROM trips
+            WHERE vehicle_id = v.plate
+              AND status NOT IN ('DELIVERED', 'CANCELLED_BY_INCIDENT')
+            ORDER BY created_at DESC
+            LIMIT 1
+         ) t ON true
+         LEFT JOIN carrier_company_members m ON m.id = COALESCE(t.driver_id, v.default_driver_id)
+         LEFT JOIN users u ON u.cedula = m.user_id
+        ORDER BY v.plate
+        LIMIT 200`,
+    );
+    return rows.map((r) => {
+      const operationalStatus = str(r.operational_status);
+      const activeTripId = nullableStr(r.active_trip_id);
+      const activeTripType = nullableStr(r.active_trip_type);
+      const driverPhase = nullableStr(r.driver_operational_phase);
+      const hasPendingLoad =
+        activeTripId !== null ||
+        operationalStatus === 'ASSIGNED' ||
+        operationalStatus === 'IN_TRANSIT';
+      const availabilityStatus: TruckAvailabilityStatus = hasPendingLoad
+        ? 'PENDING_DELIVERY'
+        : operationalStatus === 'AVAILABLE_IDLE'
+          ? 'AVAILABLE'
+          : 'UNAVAILABLE';
+      const tripPhase: TripPhaseStatus =
+        activeTripType === 'BACKHAUL' ||
+        driverPhase === 'EN_RUTA_RETORNO' ||
+        driverPhase === 'DISPONIBLE_RETORNO'
+          ? 'REGRESANDO'
+          : hasPendingLoad
+            ? 'SALIDA'
+            : 'EN_BASE';
+      return {
+        plate: str(r.plate),
+        bodyType: str(r.body_type),
+        maxWeightKg: str(r.max_weight_kg),
+        maxVolumeM3: nullableStr(r.max_volume_m3),
+        isTractor: bool(r.is_tractor),
+        operationalStatus,
+        availabilityStatus,
+        tripPhase,
+        carrierCompanyRif: str(r.carrier_company_rif),
+        carrierCompanyName: nullableStr(r.carrier_company_name),
+        isFreelanceSolo: bool(r.is_freelance_solo),
+        driverCedula: nullableStr(r.driver_cedula),
+        driverName: nullableStr(r.driver_name),
+        activeTripId,
+        activeTripStatus: nullableStr(r.active_trip_status),
+        shipmentRequestId: nullableStr(r.shipment_request_id),
+        location: point(r.lat, r.lng),
+        lastHeartbeatAt: iso(r.last_heartbeat_at),
+      };
+    });
+  }
+
+  private async trackedOffices(): Promise<readonly CarrierOfficeView[]> {
+    const rows = await this.rows(
+      `SELECT cc.rif, ls.legal_name, cc.office_address,
+              ST_Y(cc.office_location::geometry) AS lat,
+              ST_X(cc.office_location::geometry) AS lng
+         FROM carrier_companies cc
+         LEFT JOIN legal_subjects ls ON ls.rif = cc.rif
+        WHERE cc.office_location IS NOT NULL
+        ORDER BY cc.rif
+        LIMIT 200`,
+    );
+    return rows.map((r) => ({
+      companyRif: str(r.rif),
+      companyName: nullableStr(r.legal_name),
+      officeAddress: nullableStr(r.office_address),
+      location: requiredPoint(r.lat, r.lng),
+    }));
+  }
+
+  public async updateCarrierOffice(
+    companyRif: string,
+    input: UpdateCarrierOfficeInput,
+  ): Promise<CarrierOfficeView | null> {
+    if (
+      input.lat === null ||
+      input.lng === null ||
+      input.lat === undefined ||
+      input.lng === undefined
+    ) {
+      await this.rows(
+        `UPDATE carrier_companies
+            SET office_address = NULL, office_location = NULL, updated_at = now()
+          WHERE rif = $1`,
+        [companyRif],
+      );
+      return null;
+    }
+    const rows = await this.rows(
+      `UPDATE carrier_companies cc
+          SET office_address = $2,
+              office_location = ST_SetSRID(ST_MakePoint($4, $3), 4326)::geography,
+              updated_at = now()
+        WHERE cc.rif = $1
+        RETURNING cc.rif, cc.office_address,
+                  ST_Y(cc.office_location::geometry) AS lat,
+                  ST_X(cc.office_location::geometry) AS lng`,
+      [companyRif, input.officeAddress?.trim() || null, input.lat, input.lng],
+    );
+    const r = rows[0];
+    if (r === undefined) return null;
+    const nameRows = await this.rows(
+      `SELECT legal_name FROM legal_subjects WHERE rif = $1 LIMIT 1`,
+      [companyRif],
+    );
+    return {
+      companyRif: str(r.rif),
+      companyName: nullableStr(nameRows[0]?.legal_name),
+      officeAddress: nullableStr(r.office_address),
+      location: requiredPoint(r.lat, r.lng),
+    };
+  }
+
+  public async trackingDirectory(userCedula: string): Promise<TrackingDirectoryView> {
+    const [config, users, trucks, offices] = await Promise.all([
+      this.getTrackingConfig(userCedula),
+      this.trackedUsers(),
+      this.trackedTrucks(),
+      this.trackedOffices(),
+    ]);
+    return {
+      generatedAt: new Date().toISOString(),
+      config,
+      users,
+      trucks,
+      offices,
     };
   }
 }

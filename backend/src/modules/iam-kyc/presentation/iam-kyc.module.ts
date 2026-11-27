@@ -3,6 +3,10 @@ import { SharedModule } from '@shared/shared.module';
 import {
   AddFleetMemberUseCase,
   ApproveEntityKycUseCase,
+  CreateOsmSessionUseCase,
+  ExchangeOsmCodeUseCase,
+  GetOsmStatusUseCase,
+  LinkOsmAccountUseCase,
   ListComplianceDocumentsUseCase,
   ListPendingComplianceDocumentsUseCase,
   LoginUseCase,
@@ -12,6 +16,7 @@ import {
   RegisterTransportCompanyUseCase,
   RegisterVehicleUseCase,
   ReviewComplianceDocumentUseCase,
+  StartOsmLoginUseCase,
   VerifyCompanyRifUseCase,
 } from '../application';
 import { IamKycInfrastructureModule } from '../infrastructure/iam-kyc.infrastructure.module';
@@ -31,6 +36,11 @@ import { VerifiedActorGuard } from './guards/verified-actor.guard';
     VerifyCompanyRifUseCase,
     ApproveEntityKycUseCase,
     LoginUseCase,
+    StartOsmLoginUseCase,
+    ExchangeOsmCodeUseCase,
+    CreateOsmSessionUseCase,
+    LinkOsmAccountUseCase,
+    GetOsmStatusUseCase,
     RegisterComplianceDocumentUseCase,
     ReviewComplianceDocumentUseCase,
     ListComplianceDocumentsUseCase,
@@ -46,6 +56,11 @@ import { VerifiedActorGuard } from './guards/verified-actor.guard';
     RegisterVehicleUseCase,
     ApproveEntityKycUseCase,
     LoginUseCase,
+    StartOsmLoginUseCase,
+    ExchangeOsmCodeUseCase,
+    CreateOsmSessionUseCase,
+    LinkOsmAccountUseCase,
+    GetOsmStatusUseCase,
   ],
 })
 export class IamKycModule {}

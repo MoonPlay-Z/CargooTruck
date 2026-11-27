@@ -1,24 +1,34 @@
-import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentActor } from '@shared/presentation/decorators/current-actor.decorator';
 import { JwtAuthGuard } from '@shared/presentation/guards/jwt-auth.guard';
 import { ActorContext } from '@shared/application/actor-context';
 import { CompanyRole } from '@shared/domain';
+import { ICarrierCompanyMemberRepository } from '../domain';
+import { CARRIER_COMPANY_MEMBER_REPOSITORY } from '../application/tokens';
 import {
   AddFleetMemberDto,
   ApproveEntityKycDto,
   ListComplianceDocumentsDto,
   LoginDto,
+  OsmExchangeDto,
+  OsmLinkDto,
+  OsmSessionDto,
   RegisterComplianceDocumentDto,
   RegisterFreelanceCarrierDto,
   RegisterShipperDto,
   RegisterTransportCompanyDto,
   RegisterVehicleDto,
   ReviewComplianceDocumentDto,
+  UpdateReturnPreferencesDto,
   VerifyCompanyRifDto,
 } from '../application/dto';
 import {
   AddFleetMemberUseCase,
   ApproveEntityKycUseCase,
+  CreateOsmSessionUseCase,
+  ExchangeOsmCodeUseCase,
+  GetOsmStatusUseCase,
+  LinkOsmAccountUseCase,
   ListComplianceDocumentsUseCase,
   ListPendingComplianceDocumentsUseCase,
   LoginUseCase,
@@ -28,6 +38,7 @@ import {
   RegisterTransportCompanyUseCase,
   RegisterVehicleUseCase,
   ReviewComplianceDocumentUseCase,
+  StartOsmLoginUseCase,
   VerifyCompanyRifUseCase,
 } from '../application';
 import { AllowedCompanyRoles } from './decorators/allowed-company-roles.decorator';
@@ -36,7 +47,14 @@ import { VerifiedActorGuard } from './guards/verified-actor.guard';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly loginUseCase: LoginUseCase) {}
+  constructor(
+    private readonly loginUseCase: LoginUseCase,
+    private readonly startOsmLogin: StartOsmLoginUseCase,
+    private readonly exchangeOsmCode: ExchangeOsmCodeUseCase,
+    private readonly createOsmSession: CreateOsmSessionUseCase,
+    private readonly linkOsmAccount: LinkOsmAccountUseCase,
+    private readonly osmStatus: GetOsmStatusUseCase,
+  ) {}
 
   @Post('login')
   public login(@Body() dto: LoginDto): Promise<unknown> {
@@ -47,6 +65,47 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   public session(@CurrentActor() actor: ActorContext): ActorContext {
     return actor;
+  }
+
+  /** ¿Está configurado OSM? Público: sólo un booleano, sin datos de nadie. */
+  @Get('osm/availability')
+  public osmAvailability(): Promise<unknown> {
+    return this.osmStatus.execute(null);
+  }
+
+  /** Devuelve la URL de autorización con un `state` de un solo uso. */
+  @Post('osm/start')
+  public osmStart(): Promise<unknown> {
+    return this.startOsmLogin.execute();
+  }
+
+  /** Canjea el `code` de OSM: sesión lista o token de vinculación. */
+  @Post('osm/exchange')
+  public osmExchange(@Body() dto: OsmExchangeDto): Promise<unknown> {
+    return this.exchangeOsmCode.execute({ code: dto.code, state: dto.state });
+  }
+
+  /** Abre la sesión con el ticket de un solo uso (puede pedir `companyRif`). */
+  @Post('osm/session')
+  public osmSession(@Body() dto: OsmSessionDto): Promise<unknown> {
+    return this.createOsmSession.execute({
+      ticket: dto.ticket,
+      ...(dto.companyRif === undefined ? {} : { companyRif: dto.companyRif }),
+    });
+  }
+
+  /** Vincula el OSM recién autorizado a la cuenta autenticada. */
+  @Post('osm/link')
+  @UseGuards(JwtAuthGuard)
+  public osmLink(@Body() dto: OsmLinkDto, @CurrentActor() actor: ActorContext): Promise<unknown> {
+    return this.linkOsmAccount.execute({ linkToken: dto.linkToken, actor });
+  }
+
+  /** Estado del vínculo para la tarjeta de perfil. */
+  @Get('osm/status')
+  @UseGuards(JwtAuthGuard)
+  public osmLinkStatus(@CurrentActor() actor: ActorContext): Promise<unknown> {
+    return this.osmStatus.execute(actor);
   }
 }
 
@@ -112,6 +171,8 @@ export class FleetController {
   constructor(
     private readonly addMember: AddFleetMemberUseCase,
     private readonly registerVehicle: RegisterVehicleUseCase,
+    @Inject(CARRIER_COMPANY_MEMBER_REPOSITORY)
+    private readonly membersRepo: ICarrierCompanyMemberRepository,
   ) {}
 
   @Post('members')
@@ -132,6 +193,28 @@ export class FleetController {
     @CurrentActor() actor: ActorContext,
   ): Promise<unknown> {
     return this.registerVehicle.execute({ dto, actor });
+  }
+
+  /** Preferencias de expansión de ruta / desvíos para retorno inteligente. */
+  @Post('return-preferences')
+  public async returnPreferences(
+    @Body() dto: UpdateReturnPreferencesDto,
+    @CurrentActor() actor: ActorContext,
+  ): Promise<Record<string, unknown>> {
+    if (actor.companyId === null) {
+      return { ok: false };
+    }
+    await this.membersRepo.updateReturnPreferences?.(
+      actor.companyId,
+      actor.userId,
+      dto.acceptsExtendedDetours,
+      dto.maxDetourKm,
+    );
+    return {
+      ok: true,
+      acceptsExtendedDetours: dto.acceptsExtendedDetours,
+      maxDetourKm: dto.maxDetourKm,
+    };
   }
 
   /** Endpoint operativo de ejemplo: exige los 4 actores VERIFIED. */

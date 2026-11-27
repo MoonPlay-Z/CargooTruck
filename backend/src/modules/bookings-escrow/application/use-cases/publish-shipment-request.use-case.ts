@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { ActorContext } from '@shared/application/actor-context';
 import { UseCase } from '@shared/application/use-case';
 import { ITransactionManager, TRANSACTION_MANAGER } from '@shared/application/ports/transaction-manager.interface';
@@ -14,6 +14,7 @@ import {
   GeoPoint,
   GlobalRole,
   Money,
+  TripModality,
   EntityNotFoundError,
   UnverifiedActorDomainError,
   VerificationStatus,
@@ -58,6 +59,13 @@ export class PublishShipmentRequestUseCase
       throw new ForbiddenGlobalRoleError([GlobalRole.SHIPPER]);
     }
     const dto = input.dto;
+    const pickupStart = new Date(dto.pickupWindowStart);
+    const pickupEnd = new Date(dto.pickupWindowEnd);
+    if (pickupEnd.getTime() <= pickupStart.getTime()) {
+      throw new BadRequestException(
+        'La fecha límite de recogida debe ser posterior a la fecha de inicio.',
+      );
+    }
     const offeredPrice = Money.fromDecimal(dto.offeredPriceUsd);
     const id = this.ids.newId();
 
@@ -79,7 +87,30 @@ export class PublishShipmentRequestUseCase
         pickupWindowStart: new Date(dto.pickupWindowStart),
         pickupWindowEnd: new Date(dto.pickupWindowEnd),
         offeredPriceUsd: offeredPrice.decimal,
+        tripModality: dto.tripModality ?? TripModality.ONE_WAY,
+        originAddress: dto.originAddress?.trim() || null,
+        destinationAddress: dto.destinationAddress?.trim() || null,
+        productType: dto.productType?.trim() || null,
+        cargoQuantity: dto.cargoQuantity ?? null,
+        allowSharedSpace: dto.allowSharedSpace ?? false,
       });
+      const notificationPayload = JSON.stringify({
+        shipmentRequestId: id,
+        requiredBodyType: dto.requiredBodyType,
+        weightKg: dto.weightKg,
+        offeredPriceUsd: offeredPrice.decimal,
+        originAddress: dto.originAddress?.trim() || null,
+        destinationAddress: dto.destinationAddress?.trim() || null,
+        message: 'Nueva carga disponible compatible con tu retorno o ruta autónoma.',
+      });
+      await tx.query(
+        `INSERT INTO driver_notifications (driver_id, type, payload)
+         SELECT DISTINCT user_id, 'AVAILABLE_SHIPMENT', $1::jsonb
+           FROM carrier_company_members
+          WHERE is_active = true
+            AND operational_phase IN ('DISPONIBLE_RETORNO', 'AUTONOMOUS')`,
+        [notificationPayload],
+      );
       const domainEvents: DomainEvent[] = [
         new ShipmentRequestPublishedEvent(id, shipperId),
       ];

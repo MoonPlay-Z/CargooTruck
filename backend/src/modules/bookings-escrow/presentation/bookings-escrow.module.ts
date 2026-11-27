@@ -13,6 +13,7 @@ import {
   AdvancePoolBookingUseCase,
   ListShipmentRequestsUseCase,
 } from '../application';
+import { TariffNegotiationService } from '../application/tariff-negotiation.service';
 import {
   ESCROW_CONFIG,
   EscrowConfig,
@@ -49,6 +50,7 @@ import { BookingsController, ShipmentsController } from './bookings.controller';
     ReleaseOperationalAdvanceUseCase,
     CompleteDeliveryWithPodUseCase,
     WithdrawCarrierBalanceUseCase,
+    TariffNegotiationService,
     AdvancePoolBookingUseCase,
     PoolBookingProcessor,
     CompanyRoleGuard,
@@ -85,6 +87,7 @@ import { BookingsController, ShipmentsController } from './bookings.controller';
     ReleaseOperationalAdvanceUseCase,
     CompleteDeliveryWithPodUseCase,
     WithdrawCarrierBalanceUseCase,
+    TariffNegotiationService,
   ],
 })
 export class BookingsEscrowModule {}

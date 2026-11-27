@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { CurrentActor } from '@shared/presentation/decorators/current-actor.decorator';
 import { JwtAuthGuard } from '@shared/presentation/guards/jwt-auth.guard';
 import { ActorContext } from '@shared/application/actor-context';
@@ -8,10 +8,13 @@ import { CompanyRoleGuard } from '@modules/iam-kyc/presentation/guards/company-r
 import {
   CompleteDeliveryWithPodDto,
   ConfirmBackhaulBookingDto,
+  ProposeTariffDto,
   PublishShipmentRequestDto,
   ReleaseOperationalAdvanceDto,
+  RespondTariffDto,
   WithdrawBalanceDto,
 } from '../application/dto';
+import { TariffNegotiationService } from '../application/tariff-negotiation.service';
 import { PublishShipmentRequestUseCase } from '../application/use-cases/publish-shipment-request.use-case';
 import { ConfirmBackhaulBookingUseCase } from '../application/use-cases/confirm-backhaul-booking.use-case';
 import { ReleaseOperationalAdvanceUseCase } from '../application/use-cases/release-operational-advance.use-case';
@@ -25,6 +28,7 @@ export class ShipmentsController {
   constructor(
     private readonly publish: PublishShipmentRequestUseCase,
     private readonly list: ListShipmentRequestsUseCase,
+    private readonly negotiations: TariffNegotiationService,
   ) {}
 
   @Get()
@@ -38,6 +42,37 @@ export class ShipmentsController {
     @CurrentActor() actor: ActorContext,
   ): Promise<unknown> {
     return this.publish.execute({ dto, actor });
+  }
+
+  @Post(':id/negotiate')
+  public proposeTariff(
+    @Param('id') id: string,
+    @Body() dto: ProposeTariffDto,
+    @CurrentActor() actor: ActorContext,
+  ): Promise<unknown> {
+    return this.negotiations.propose({
+      shipmentRequestId: id,
+      proposedPriceUsd: dto.proposedPriceUsd,
+      note: dto.note,
+      actor,
+    });
+  }
+
+  @Get(':id/negotiations')
+  public listNegotiations(@Param('id') id: string): Promise<unknown> {
+    return this.negotiations.listByShipment(id);
+  }
+
+  @Post('negotiations/respond')
+  public respondTariff(
+    @Body() dto: RespondTariffDto,
+    @CurrentActor() actor: ActorContext,
+  ): Promise<unknown> {
+    return this.negotiations.respond({
+      negotiationId: dto.negotiationId,
+      decision: dto.decision,
+      actor,
+    });
   }
 }
 

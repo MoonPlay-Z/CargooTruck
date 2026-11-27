@@ -1,12 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Upload } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Building2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { Card, Field, TextInput } from "@/components/app/Field";
+import { Card, Field, GhostButton, PrimaryButton, TextInput } from "@/components/app/Field";
+import { MapPicker } from "@/components/app/MapPicker";
 import { getBackendSession } from "@/lib/backend.functions";
+import { getTrackingDirectory, updateCarrierOffice } from "@/lib/operations.functions";
 import {
   listMyCompanyDocuments,
   registerCompanyDocument,
@@ -34,6 +37,12 @@ function Empresa() {
   const list = useServerFn(listMyCompanyDocuments);
   const session = useServerFn(getBackendSession);
   const register = useServerFn(registerCompanyDocument);
+  const fetchTracking = useServerFn(getTrackingDirectory);
+  const saveOffice = useServerFn(updateCarrierOffice);
+
+  const [officeAddress, setOfficeAddress] = useState("");
+  const [officePoint, setOfficePoint] = useState<{ lat: number; lng: number } | null>(null);
+  const [officeBusy, setOfficeBusy] = useState(false);
 
   const docsQuery = useQuery({
     queryKey: ["kyc-documents", "company"],
@@ -43,6 +52,20 @@ function Empresa() {
     queryKey: ["backend-session", "empresa"],
     queryFn: () => session(),
   });
+  const trackingQuery = useQuery({
+    queryKey: ["tracking-directory", "empresa"],
+    queryFn: () => fetchTracking(),
+  });
+
+  useEffect(() => {
+    const rif = docsQuery.data?.entityId;
+    if (!rif || !trackingQuery.data?.offices) return;
+    const mine = trackingQuery.data.offices.find((o) => o.companyRif === rif);
+    if (mine) {
+      setOfficeAddress(mine.officeAddress ?? "");
+      setOfficePoint(mine.location);
+    }
+  }, [docsQuery.data?.entityId, trackingQuery.data?.offices]);
 
   const upload = useMutation({
     mutationFn: (input: RegisterCompanyDocumentInputType) => register({ data: input }),
@@ -161,6 +184,91 @@ function Empresa() {
           </p>
         </Card>
       </div>
+
+      {entityType !== "SHIPPER_PROFILE" && (
+        <Card className="mt-6">
+          <div className="mb-3 flex items-center gap-2">
+            <Building2 className="size-4" />
+            <h2 className="font-display text-lg font-semibold">Oficina física (opcional)</h2>
+          </div>
+          <p className="mb-4 text-xs text-muted-foreground">
+            Si tu empresa transportista tiene una sede u oficina física, marca su ubicación para que
+            aparezca en el mapa de rastreo.
+          </p>
+          <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+            <div className="space-y-4">
+              <Field label="Dirección de la oficina física">
+                <TextInput
+                  value={officeAddress}
+                  onChange={(e) => setOfficeAddress(e.target.value)}
+                  placeholder="Zona Industrial, Av. Principal, Galpón 4"
+                />
+              </Field>
+              <p className="text-xs text-muted-foreground">
+                {officePoint
+                  ? `Coordenadas: ${officePoint.lat.toFixed(5)}, ${officePoint.lng.toFixed(5)}`
+                  : "Selecciona el punto en el mapa si deseas mostrar tu oficina."}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <PrimaryButton
+                  type="button"
+                  disabled={officeBusy || !officePoint}
+                  onClick={async () => {
+                    if (!officePoint) return;
+                    setOfficeBusy(true);
+                    try {
+                      await saveOffice({
+                        data: {
+                          officeAddress: officeAddress.trim() || null,
+                          lat: officePoint.lat,
+                          lng: officePoint.lng,
+                        },
+                      });
+                      await queryClient.invalidateQueries({ queryKey: ["tracking-directory"] });
+                      toast.success("Oficina física guardada");
+                    } catch (err) {
+                      toast.error(message(err));
+                    } finally {
+                      setOfficeBusy(false);
+                    }
+                  }}
+                >
+                  {officeBusy ? "Guardando…" : "Guardar oficina física"}
+                </PrimaryButton>
+                {officePoint && (
+                  <GhostButton
+                    type="button"
+                    disabled={officeBusy}
+                    onClick={async () => {
+                      setOfficeBusy(true);
+                      try {
+                        await saveOffice({
+                          data: { officeAddress: null, lat: null, lng: null },
+                        });
+                        setOfficeAddress("");
+                        setOfficePoint(null);
+                        await queryClient.invalidateQueries({ queryKey: ["tracking-directory"] });
+                        toast.success("Oficina física eliminada");
+                      } catch (err) {
+                        toast.error(message(err));
+                      } finally {
+                        setOfficeBusy(false);
+                      }
+                    }}
+                  >
+                    Quitar oficina
+                  </GhostButton>
+                )}
+              </div>
+            </div>
+            <MapPicker
+              center={officePoint ?? { lat: 10.16, lng: -68.0 }}
+              value={officePoint}
+              onPick={setOfficePoint}
+            />
+          </div>
+        </Card>
+      )}
     </>
   );
 }

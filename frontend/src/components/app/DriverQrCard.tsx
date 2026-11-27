@@ -2,20 +2,28 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Copy, ExternalLink, QrCode, Smartphone } from "lucide-react";
 import { Card } from "@/components/app/Field";
-import { driverUrl, isLoopbackUrl, publicAppUrl } from "@/lib/public-url";
+import { driverLoginUrl, driverUrl, isLoopbackUrl, publicAppUrl } from "@/lib/public-url";
 import { cn } from "@/lib/utils";
 
 /**
  * QR para que el chofer abra su pantalla en el teléfono. El destino se calcula
  * en el cliente porque necesita el origen real (o `VITE_PUBLIC_APP_URL`).
  */
-export function DriverQrCard({ tripId, className }: { tripId?: string; className?: string }) {
+export function DriverQrCard({
+  tripId,
+  mode = "gps",
+  className,
+}: {
+  tripId?: string;
+  mode?: "gps" | "login";
+  className?: string;
+}) {
   const [base, setBase] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => setBase(publicAppUrl()), []);
 
-  const url = base ? driverUrl(base, tripId) : null;
+  const url = base ? (mode === "login" ? driverLoginUrl(base) : driverUrl(base, tripId)) : null;
   const loopback = url !== null && isLoopbackUrl(url);
 
   const copy = async () => {
@@ -33,10 +41,14 @@ export function DriverQrCard({ tripId, className }: { tripId?: string; className
     <Card className={cn("p-5", className)}>
       <div className="flex items-center gap-2">
         <QrCode className="size-5" />
-        <h2 className="font-display text-lg font-semibold">Acceso del chofer</h2>
+        <h2 className="font-display text-lg font-semibold">
+          {mode === "login" ? "Login para chofer en teléfono" : "Acceso del chofer"}
+        </h2>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Escanea con la cámara del teléfono para abrir {tripId ? "este viaje" : "el modo ruta GPS"}.
+        {mode === "login"
+          ? "Escanea con la cámara del teléfono para abrir el inicio de sesión de chofer."
+          : `Escanea con la cámara del teléfono para abrir ${tripId ? "este viaje" : "el modo ruta GPS"}.`}
       </p>
 
       <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
@@ -85,7 +97,9 @@ export function DriverQrCard({ tripId, className }: { tripId?: string; className
 
       <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
         <Smartphone className="size-3.5" />
-        El chofer deberá iniciar sesión; el enlace lo devolverá a esta pantalla.
+        {mode === "login"
+          ? "Al iniciar sesión en tu teléfono entrarás directo al modo ruta GPS."
+          : "El chofer deberá iniciar sesión; el enlace lo devolverá a esta pantalla."}
       </p>
     </Card>
   );

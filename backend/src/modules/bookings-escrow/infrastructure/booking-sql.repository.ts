@@ -46,15 +46,20 @@ function numberValue(value: unknown): number {
 }
 
 const SR_VIEW_SELECT = `
-  SELECT id,
-         ST_Y(origin_point::geometry) AS origin_lat,
-         ST_X(origin_point::geometry) AS origin_lng,
-         ST_Y(destination_point::geometry) AS destination_lat,
-         ST_X(destination_point::geometry) AS destination_lng,
-         required_body_type, weight_kg::text AS weight_kg,
-         volume_m3::text AS volume_m3, pickup_window_start, pickup_window_end,
-         offered_price_usd::text AS offered_price_usd, status, matched_trip_id
-    FROM shipment_requests`;
+  SELECT sr.id,
+         ST_Y(sr.origin_point::geometry) AS origin_lat,
+         ST_X(sr.origin_point::geometry) AS origin_lng,
+         ST_Y(sr.destination_point::geometry) AS destination_lat,
+         ST_X(sr.destination_point::geometry) AS destination_lng,
+         sr.required_body_type, sr.weight_kg::text AS weight_kg,
+         sr.volume_m3::text AS volume_m3, sr.pickup_window_start, sr.pickup_window_end,
+         sr.offered_price_usd::text AS offered_price_usd, sr.status, sr.matched_trip_id,
+         sr.trip_modality,
+         ls.legal_name AS shipper_name,
+         sr.origin_address, sr.destination_address, sr.product_type,
+         sr.cargo_quantity, sr.allow_shared_space
+    FROM shipment_requests sr
+    LEFT JOIN legal_subjects ls ON ls.rif = sr.shipper_id`;
 
 @Injectable()
 export class ShipmentRequestQuerySqlRepository implements IShipmentRequestQueryRepository {
@@ -62,14 +67,21 @@ export class ShipmentRequestQuerySqlRepository implements IShipmentRequestQueryR
 
   public async listOpen(): Promise<readonly ShipmentRequestView[]> {
     const rows = await this.dataSource.query(
-      `${SR_VIEW_SELECT} WHERE status = 'OPEN' ORDER BY pickup_window_start LIMIT 100`,
+      `${SR_VIEW_SELECT} WHERE sr.status = 'OPEN' ORDER BY sr.pickup_window_start LIMIT 100`,
+    ) as Row[];
+    return rows.map((row) => this.mapView(row));
+  }
+
+  public async listSharedOpen(): Promise<readonly ShipmentRequestView[]> {
+    const rows = await this.dataSource.query(
+      `${SR_VIEW_SELECT} WHERE sr.status = 'OPEN' AND sr.allow_shared_space = true ORDER BY sr.pickup_window_start LIMIT 100`,
     ) as Row[];
     return rows.map((row) => this.mapView(row));
   }
 
   public async listByShipper(shipperId: string): Promise<readonly ShipmentRequestView[]> {
     const rows = await this.dataSource.query(
-      `${SR_VIEW_SELECT} WHERE shipper_id = $1 ORDER BY pickup_window_start LIMIT 100`,
+      `${SR_VIEW_SELECT} WHERE sr.shipper_id = $1 ORDER BY sr.pickup_window_start LIMIT 100`,
       [shipperId],
     ) as Row[];
     return rows.map((row) => this.mapView(row));
@@ -91,6 +103,13 @@ export class ShipmentRequestQuerySqlRepository implements IShipmentRequestQueryR
       offeredPriceUsd: str(row.offered_price_usd),
       status: str(row.status) as ShipmentRequestView['status'],
       matchedTripId: nullableStr(row.matched_trip_id),
+      tripModality: (nullableStr(row.trip_modality) ?? 'ONE_WAY') as ShipmentRequestView['tripModality'],
+      shipperName: nullableStr(row.shipper_name),
+      originAddress: nullableStr(row.origin_address),
+      destinationAddress: nullableStr(row.destination_address),
+      productType: nullableStr(row.product_type),
+      cargoQuantity: row.cargo_quantity === null || row.cargo_quantity === undefined ? null : Number(row.cargo_quantity),
+      allowSharedSpace: row.allow_shared_space === true,
     };
   }
 }
@@ -101,7 +120,7 @@ const SR_SELECT = `
          ST_AsEWKT(destination_point::geometry) AS destination_wkt,
          required_body_type, weight_kg::text AS weight_kg, volume_m3::text AS volume_m3,
          pickup_window_start, pickup_window_end, offered_price_usd::text AS offered_price_usd,
-         status, matched_trip_id
+         status, matched_trip_id, trip_modality
     FROM shipment_requests`;
 
 function mapShipment(row: Row): ShipmentRequestRecord {
@@ -118,6 +137,7 @@ function mapShipment(row: Row): ShipmentRequestRecord {
     offeredPriceUsd: str(row.offered_price_usd),
     status: str(row.status) as ShipmentRequestRecord['status'],
     matchedTripId: nullableStr(row.matched_trip_id),
+    tripModality: (nullableStr(row.trip_modality) ?? 'ONE_WAY') as ShipmentRequestRecord['tripModality'],
   };
 }
 
@@ -170,11 +190,16 @@ export class ShipmentRequestSqlRepository implements IShipmentRequestRepository 
     await tx.query(
       `INSERT INTO shipment_requests
          (id, shipper_id, origin_point, destination_point, required_body_type,
-          weight_kg, volume_m3, pickup_window_start, pickup_window_end, offered_price_usd)
-       VALUES ($1, $2, $3::geography, $4::geography, $5, $6, $7, $8, $9, $10)`,
+          weight_kg, volume_m3, pickup_window_start, pickup_window_end, offered_price_usd,
+          trip_modality, origin_address, destination_address, product_type,
+          cargo_quantity, allow_shared_space)
+       VALUES ($1, $2, $3::geography, $4::geography, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
       [
         r.id, r.shipperId, r.originWkt, r.destinationWkt, r.requiredBodyType,
         r.weightKg, r.volumeM3, r.pickupWindowStart, r.pickupWindowEnd, r.offeredPriceUsd,
+        r.tripModality ?? 'ONE_WAY',
+        r.originAddress ?? null, r.destinationAddress ?? null, r.productType ?? null,
+        r.cargoQuantity ?? null, r.allowSharedSpace ?? false,
       ],
     );
   }

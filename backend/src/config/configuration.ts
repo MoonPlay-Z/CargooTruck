@@ -44,6 +44,23 @@ export const configuration = () => ({
     // Foro: el JSESSIONID caduca tras ~15 min de INACTIVIDAD.
     captchaSessionTtlSeconds: Number(process.env.SENIAT_CAPTCHA_SESSION_TTL_SECONDS ?? 900),
   },
+  osm: {
+    enabled: process.env.OSM_ENABLED === 'true',
+    clientId: process.env.OSM_CLIENT_ID ?? '',
+    clientSecret: process.env.OSM_CLIENT_SECRET ?? '',
+    // Debe coincidir EXACTAMENTE con la URI registrada en openstreetmap.org.
+    redirectUri: process.env.OSM_REDIRECT_URI ?? 'http://localhost:5173/auth/osm/callback',
+    authorizeUrl:
+      process.env.OSM_AUTHORIZE_URL ?? 'https://www.openstreetmap.org/oauth2/authorize',
+    tokenUrl: process.env.OSM_TOKEN_URL ?? 'https://www.openstreetmap.org/oauth2/token',
+    userInfoUrl:
+      process.env.OSM_USERINFO_URL ?? 'https://api.openstreetmap.org/api/0.6/user/details.json',
+    scopes: process.env.OSM_SCOPES ?? 'openid read_prefs',
+    timeoutMs: Number(process.env.OSM_TIMEOUT_MS ?? 8000),
+    stateTtlSeconds: Number(process.env.OSM_STATE_TTL_SECONDS ?? 600),
+    linkTtlSeconds: Number(process.env.OSM_LINK_TTL_SECONDS ?? 900),
+    ticketTtlSeconds: Number(process.env.OSM_TICKET_TTL_SECONDS ?? 120),
+  },
   platform: {
     commissionBps: Number(process.env.PLATFORM_COMMISSION_BPS ?? 1000),
     escrowAdvanceBps: Number(process.env.ESCROW_ADVANCE_BPS ?? 3500),

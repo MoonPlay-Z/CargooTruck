@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation } from "@tanstack/react-query";
 import { Check, Minus, Package, Plus, Scale } from "lucide-react";
+import { toast } from "sonner";
 import { kg } from "@/lib/mock";
 import { useLegacyOperations } from "@/lib/live-data";
+import { updateReturnPreferences } from "@/lib/backend.functions";
 import {
   PALLET_M3,
   SPACE_LEVELS,
@@ -41,10 +45,25 @@ const MODES: [Mode, string][] = [
 
 function Espacio() {
   const { vehicles } = useLegacyOperations();
-  const truck = vehicles[0]!;
+  const truck = vehicles[0] ?? { plate: "SIN-UNIDAD", volume: 40, weight: 15000 };
   const [free, setFree] = useState(50);
   const [saved, setSaved] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>("rapido");
+  const [acceptsExtendedDetours, setAcceptsExtendedDetours] = useState(false);
+  const [maxDetourKm, setMaxDetourKm] = useState("30");
+  const prefsFn = useServerFn(updateReturnPreferences);
+  const prefsMutation = useMutation({
+    mutationFn: () =>
+      prefsFn({
+        data: {
+          acceptsExtendedDetours,
+          maxDetourKm: Number(maxDetourKm || 30).toFixed(2),
+        },
+      }),
+    onSuccess: () => toast.success("Preferencias de retorno guardadas en el backend"),
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : "No se pudieron guardar las preferencias."),
+  });
   const [m3, setM3] = useState("");
   const [pallets, setPallets] = useState(0);
   const [slots, setSlots] = useState<boolean[]>(() =>
@@ -280,6 +299,46 @@ function Espacio() {
             : "No te ofreceremos más carga en este viaje."
           : "Las empresas verán este espacio para enviarte carga por tu ruta."}
       </p>
+
+      <div className="mt-6 rounded-2xl border bg-card p-5">
+        <p className="font-display text-base font-semibold">
+          Expansión de ruta (Retorno inteligente)
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Al completar un viaje Solo Ida pasas a DISPONIBLE_RETORNO con prioridad hacia tu base.
+        </p>
+        <label className="mt-4 flex items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={acceptsExtendedDetours}
+            onChange={(e) => setAcceptsExtendedDetours(e.target.checked)}
+            className="size-4 accent-primary"
+          />
+          <span>Aceptar desvíos o rutas extendidas fuera de mi corredor habitual</span>
+        </label>
+        <div className="mt-3 flex items-center gap-3">
+          <label className="text-xs text-muted-foreground" htmlFor="detour-km">
+            Radio de desvío máx. (km):
+          </label>
+          <input
+            id="detour-km"
+            type="number"
+            min="0"
+            max="500"
+            value={maxDetourKm}
+            onChange={(e) => setMaxDetourKm(e.target.value)}
+            className="w-24 rounded-lg border bg-background px-2.5 py-1.5 text-sm"
+          />
+          <button
+            type="button"
+            disabled={prefsMutation.isPending}
+            onClick={() => prefsMutation.mutate()}
+            className="ml-auto rounded-lg bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground"
+          >
+            {prefsMutation.isPending ? "Guardando…" : "Guardar preferencia"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { ShipmentRequestStatus } from '@shared/domain';
+import { ShipmentRequestStatus, TripModality } from '@shared/domain';
 
 export interface ShipmentRequestView {
   readonly id: string;
@@ -12,9 +12,17 @@ export interface ShipmentRequestView {
   readonly offeredPriceUsd: string;
   readonly status: ShipmentRequestStatus;
   readonly matchedTripId: string | null;
+  readonly tripModality: TripModality;
+  readonly shipperName?: string | null;
+  readonly originAddress?: string | null;
+  readonly destinationAddress?: string | null;
+  readonly productType?: string | null;
+  readonly cargoQuantity?: number | null;
+  readonly allowSharedSpace?: boolean;
 }
 
 export interface IShipmentRequestQueryRepository {
   listOpen(): Promise<readonly ShipmentRequestView[]>;
   listByShipper(shipperId: string): Promise<readonly ShipmentRequestView[]>;
+  listSharedOpen(): Promise<readonly ShipmentRequestView[]>;
 }

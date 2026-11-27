@@ -12,6 +12,7 @@ import { BookingsEscrowModule } from '@modules/bookings-escrow/presentation/book
 import { TelemetrySecurityModule } from '@modules/telemetry-security/presentation/telemetry-security.module';
 import { RifRegistryModule } from '@modules/rif-registry/presentation/rif-registry.module';
 import { OperationsReadModelModule } from '@modules/operations-readmodel/presentation/operations-readmodel.module';
+import { DriverNotificationsModule } from '@modules/driver-notifications/presentation/driver-notifications.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -32,6 +33,7 @@ import { HealthController } from './health.controller';
     RifRegistryModule,
     IamKycModule,
     OperationsReadModelModule,
+    DriverNotificationsModule,
   ],
   controllers: [HealthController],
 })

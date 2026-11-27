@@ -193,3 +193,18 @@ export const AnomalyType = {
   AUTO_ANOMALY_DETECTED: 'AUTO_ANOMALY_DETECTED',
 } as const;
 export type AnomalyType = (typeof AnomalyType)[keyof typeof AnomalyType];
+
+export const TripModality = {
+  ONE_WAY: 'ONE_WAY',
+  ROUND_TRIP: 'ROUND_TRIP',
+} as const;
+export type TripModality = (typeof TripModality)[keyof typeof TripModality];
+
+export const DriverOperationalPhase = {
+  BUSCANDO_CARGA: 'BUSCANDO_CARGA',
+  EN_RUTA_IDA: 'EN_RUTA_IDA',
+  DISPONIBLE_RETORNO: 'DISPONIBLE_RETORNO',
+  EN_RUTA_RETORNO: 'EN_RUTA_RETORNO',
+} as const;
+export type DriverOperationalPhase =
+  (typeof DriverOperationalPhase)[keyof typeof DriverOperationalPhase];

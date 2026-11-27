@@ -1,11 +1,12 @@
-import { IdentityPhotos, VehicleFields } from "@/components/app/Photos";
+import { IdentityPhotos } from "@/components/app/Photos";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link2, Plus, Star, Truck, UserPlus, Unlink } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { Field, GhostButton, PrimaryButton, SelectInput, TextInput } from "@/components/app/Field";
 import { BODY_TYPES, LICENSES, kg } from "@/lib/mock";
+import { COMPANY_ROLE_LABEL, LICENSE_LABEL, labelOf } from "@/lib/labels";
 import { useLegacyOperations } from "@/lib/live-data";
 import {
   Dialog,
@@ -15,6 +16,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { addVehicleToFleet, addMemberToFleet } from "@/lib/backend.functions";
 
 export const Route = createFileRoute("/app/flota")({
   head: () => ({
@@ -32,6 +37,7 @@ const canDrive = (driverLic: string, vehicleLic: string) =>
   LICENSE_RANK.indexOf(driverLic) >= LICENSE_RANK.indexOf(vehicleLic);
 
 function Flota() {
+  const queryClient = useQueryClient();
   const {
     vehicles: liveVehicles,
     members: liveMembers,
@@ -43,15 +49,104 @@ function Flota() {
   const [vehicles, setVehicles] = useState(liveVehicles);
   const [members, setMembers] = useState(liveMembers);
   const [freelancers, setFreelancers] = useState(liveFreelancers);
-  const seeded = useRef(false);
-  // Sincroniza una vez cuando llega el snapshot real; conserva las altas locales.
   useEffect(() => {
-    if (!snapshot || seeded.current) return;
-    seeded.current = true;
+    if (!snapshot) return;
     setVehicles(liveVehicles);
     setMembers(liveMembers);
     setFreelancers(liveFreelancers);
   }, [snapshot, liveVehicles, liveMembers, liveFreelancers]);
+
+  const [vehicleForm, setVehicleForm] = useState<{
+    plate: string;
+    bodyType: (typeof BODY_TYPES)[number];
+    maxWeightKg: string;
+    maxVolumeM3: string;
+    requiredLicenseGrade: (typeof LICENSES)[number];
+  }>({
+    plate: "",
+    bodyType: BODY_TYPES[0],
+    maxWeightKg: "",
+    maxVolumeM3: "",
+    requiredLicenseGrade: LICENSES[0],
+  });
+  const [memberForm, setMemberForm] = useState<{
+    cedula: string;
+    email: string;
+    password: string;
+    phone: string;
+    companyRole: "COMPANY_DRIVER" | "FLEET_DISPATCHER" | "COMPANY_OWNER";
+    licenseGrade: (typeof LICENSES)[number];
+  }>({
+    cedula: "",
+    email: "",
+    password: "",
+    phone: "",
+    companyRole: "COMPANY_DRIVER",
+    licenseGrade: LICENSES[0],
+  });
+
+  const registerVehicleFn = useServerFn(addVehicleToFleet);
+  const addMemberFn = useServerFn(addMemberToFleet);
+
+  const vehicleMutation = useMutation({
+    mutationFn: () =>
+      registerVehicleFn({
+        data: {
+          plate: vehicleForm.plate.trim().toUpperCase(),
+          bodyType: vehicleForm.bodyType,
+          maxWeightKg: vehicleForm.maxWeightKg.trim(),
+          maxVolumeM3: vehicleForm.maxVolumeM3.trim(),
+          requiredLicenseGrade: vehicleForm.requiredLicenseGrade,
+        },
+      }),
+    onSuccess: (res) => {
+      toast.success(`Vehículo ${res.plate} registrado en la flota`);
+      setVehicleForm({
+        plate: "",
+        bodyType: BODY_TYPES[0],
+        maxWeightKg: "",
+        maxVolumeM3: "",
+        requiredLicenseGrade: LICENSES[0],
+      });
+      setOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ["operations-snapshot"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "No se pudo registrar el vehículo.");
+    },
+  });
+
+  const memberMutation = useMutation({
+    mutationFn: () =>
+      addMemberFn({
+        data: {
+          cedula: memberForm.cedula.trim().toUpperCase(),
+          email: memberForm.email.trim(),
+          password: memberForm.password,
+          ...(memberForm.phone.trim() ? { phone: memberForm.phone.trim() } : {}),
+          companyRole: memberForm.companyRole,
+          ...(memberForm.companyRole === "COMPANY_DRIVER"
+            ? { licenseGrade: memberForm.licenseGrade }
+            : {}),
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Miembro registrado en la flota");
+      setMemberForm({
+        cedula: "",
+        email: "",
+        password: "",
+        phone: "",
+        companyRole: "COMPANY_DRIVER",
+        licenseGrade: LICENSES[0],
+      });
+      setOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ["operations-snapshot"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "No se pudo registrar el miembro.");
+    },
+  });
   const [assignFor, setAssignFor] = useState<string | null>(null); // nombre del miembro
   const [pick, setPick] = useState("");
   const [invite, setInvite] = useState<string | null>(null);
@@ -178,8 +273,8 @@ function Flota() {
                 <div className="min-w-0">
                   <p className="truncate font-medium">{m.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {m.role.replace("COMPANY_", "").replace("_", " ")} · Licencia{" "}
-                    {m.license.replace("_", " ")}
+                    Cédula {m.cedula} · {labelOf(COMPANY_ROLE_LABEL, m.role)} · Licencia{" "}
+                    {labelOf(LICENSE_LABEL, m.license)}
                   </p>
                 </div>
                 <div className="col-span-3 flex items-center gap-2 text-sm lg:col-span-1">
@@ -372,27 +467,137 @@ function Flota() {
             <DialogTitle className="font-display">{label}</DialogTitle>
           </DialogHeader>
           {tab === "v" && (
-            <div className="grid max-h-[70vh] gap-4 overflow-auto">
-              <VehicleFields />
-              <Field label="Licencia requerida">
-                <SelectInput options={LICENSES} />
+            <div className="grid max-h-[70vh] gap-4 overflow-auto sm:grid-cols-2">
+              <Field label="Placa" hint="Ej. A12BC3D (5-10 caracteres)">
+                <TextInput
+                  value={vehicleForm.plate}
+                  onChange={(e) =>
+                    setVehicleForm((f) => ({ ...f, plate: e.target.value.toUpperCase() }))
+                  }
+                  placeholder="A12BC3D"
+                  className="uppercase"
+                  maxLength={10}
+                  required
+                />
+              </Field>
+              <Field label="Carrocería">
+                <SelectInput
+                  value={vehicleForm.bodyType}
+                  onChange={(e) =>
+                    setVehicleForm((f) => ({
+                      ...f,
+                      bodyType: e.target.value as (typeof BODY_TYPES)[number],
+                    }))
+                  }
+                  options={BODY_TYPES}
+                />
+              </Field>
+              <Field label="Peso máximo (kg)">
+                <TextInput
+                  type="number"
+                  min={1}
+                  step="0.01"
+                  value={vehicleForm.maxWeightKg}
+                  onChange={(e) => setVehicleForm((f) => ({ ...f, maxWeightKg: e.target.value }))}
+                  placeholder="12000"
+                  required
+                />
+              </Field>
+              <Field label="Volumen máximo (m³)">
+                <TextInput
+                  type="number"
+                  min={0.1}
+                  step="0.01"
+                  value={vehicleForm.maxVolumeM3}
+                  onChange={(e) => setVehicleForm((f) => ({ ...f, maxVolumeM3: e.target.value }))}
+                  placeholder="45"
+                  required
+                />
+              </Field>
+              <Field label="Licencia requerida" className="sm:col-span-2">
+                <SelectInput
+                  value={vehicleForm.requiredLicenseGrade}
+                  onChange={(e) =>
+                    setVehicleForm((f) => ({
+                      ...f,
+                      requiredLicenseGrade: e.target.value as (typeof LICENSES)[number],
+                    }))
+                  }
+                  options={LICENSES}
+                />
               </Field>
             </div>
           )}
           {tab === "m" && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Cédula">
-                <TextInput placeholder="V12345678" />
+                <TextInput
+                  value={memberForm.cedula}
+                  onChange={(e) =>
+                    setMemberForm((f) => ({ ...f, cedula: e.target.value.toUpperCase() }))
+                  }
+                  placeholder="V12345678"
+                  className="uppercase"
+                  required
+                />
               </Field>
               <Field label="Email">
-                <TextInput type="email" />
+                <TextInput
+                  type="email"
+                  value={memberForm.email}
+                  onChange={(e) => setMemberForm((f) => ({ ...f, email: e.target.value }))}
+                  placeholder="chofer@empresa.com"
+                  required
+                />
+              </Field>
+              <Field label="Contraseña" hint="Mínimo 10 caracteres">
+                <TextInput
+                  type="password"
+                  minLength={10}
+                  value={memberForm.password}
+                  onChange={(e) => setMemberForm((f) => ({ ...f, password: e.target.value }))}
+                  required
+                />
+              </Field>
+              <Field label="Teléfono (opcional)">
+                <TextInput
+                  type="tel"
+                  value={memberForm.phone}
+                  onChange={(e) => setMemberForm((f) => ({ ...f, phone: e.target.value }))}
+                  placeholder="+584141234567"
+                />
               </Field>
               <Field label="Rol">
-                <SelectInput options={["COMPANY_DRIVER", "FLEET_DISPATCHER", "COMPANY_OWNER"]} />
+                <select
+                  className="w-full rounded-xl border bg-card px-3.5 py-2.5 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20 appearance-none"
+                  value={memberForm.companyRole}
+                  onChange={(e) =>
+                    setMemberForm((f) => ({
+                      ...f,
+                      companyRole: e.target.value as
+                        "COMPANY_DRIVER" | "FLEET_DISPATCHER" | "COMPANY_OWNER",
+                    }))
+                  }
+                >
+                  <option value="COMPANY_DRIVER">Chofer</option>
+                  <option value="FLEET_DISPATCHER">Despachador</option>
+                  <option value="COMPANY_OWNER">Propietario</option>
+                </select>
               </Field>
-              <Field label="Licencia">
-                <SelectInput options={LICENSES} />
-              </Field>
+              {memberForm.companyRole === "COMPANY_DRIVER" && (
+                <Field label="Licencia">
+                  <SelectInput
+                    value={memberForm.licenseGrade}
+                    onChange={(e) =>
+                      setMemberForm((f) => ({
+                        ...f,
+                        licenseGrade: e.target.value as (typeof LICENSES)[number],
+                      }))
+                    }
+                    options={LICENSES}
+                  />
+                </Field>
+              )}
               <div className="sm:col-span-2">
                 <IdentityPhotos />
               </div>
@@ -414,8 +619,24 @@ function Flota() {
           )}
           <DialogFooter>
             <GhostButton onClick={() => setOpen(false)}>Cancelar</GhostButton>
-            <PrimaryButton onClick={() => setOpen(false)}>
-              {tab === "f" ? "Enviar invitación" : "Guardar"}
+            <PrimaryButton
+              disabled={vehicleMutation.isPending || memberMutation.isPending}
+              onClick={() => {
+                if (tab === "v") {
+                  vehicleMutation.mutate();
+                } else if (tab === "m") {
+                  memberMutation.mutate();
+                } else {
+                  toast.info("Invitación de freelancer pendiente de endpoint dedicado.");
+                  setOpen(false);
+                }
+              }}
+            >
+              {vehicleMutation.isPending || memberMutation.isPending
+                ? "Guardando…"
+                : tab === "f"
+                  ? "Enviar invitación"
+                  : "Guardar"}
             </PrimaryButton>
           </DialogFooter>
         </DialogContent>

@@ -26,4 +26,11 @@ describe("DriverQrCard", () => {
     const { container } = render(<DriverQrCard />);
     await waitFor(() => expect(container.textContent).toContain("/app/gps"));
   });
+
+  it("en modo login apunta al inicio de sesión del chofer", async () => {
+    vi.stubEnv("VITE_PUBLIC_APP_URL", "http://192.168.1.10:5173");
+    const { container } = render(<DriverQrCard mode="login" />);
+    await waitFor(() => expect(container.textContent).toContain("/login?next=%2Fapp%2Fgps"));
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
 });

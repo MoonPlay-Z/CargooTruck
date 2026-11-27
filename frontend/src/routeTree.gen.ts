@@ -25,6 +25,8 @@ import { Route as AppFlotaRouteImport } from './routes/app/flota'
 import { Route as AppGpsRouteImport } from './routes/app/gps'
 import { Route as AppKycRouteImport } from './routes/app/kyc'
 import { Route as AppMercadoRouteImport } from './routes/app/mercado'
+import { Route as AppNotificacionesRouteImport } from './routes/app/notificaciones'
+import { Route as AppRastreoRouteImport } from './routes/app/rastreo'
 import { Route as AppRemolquesRouteImport } from './routes/app/remolques'
 import { Route as AppReservasRouteImport } from './routes/app/reservas'
 import { Route as AppRutasRouteImport } from './routes/app/rutas'
@@ -117,6 +119,16 @@ const AppMercadoRoute = AppMercadoRouteImport.update({
   path: '/mercado',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNotificacionesRoute = AppNotificacionesRouteImport.update({
+  id: '/notificaciones',
+  path: '/notificaciones',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRastreoRoute = AppRastreoRouteImport.update({
+  id: '/rastreo',
+  path: '/rastreo',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRemolquesRoute = AppRemolquesRouteImport.update({
   id: '/remolques',
   path: '/remolques',
@@ -189,6 +201,8 @@ export interface FileRoutesByFullPath {
   '/app/gps': typeof AppGpsRoute
   '/app/kyc': typeof AppKycRoute
   '/app/mercado': typeof AppMercadoRoute
+  '/app/notificaciones': typeof AppNotificacionesRoute
+  '/app/rastreo': typeof AppRastreoRoute
   '/app/remolques': typeof AppRemolquesRoute
   '/app/reservas': typeof AppReservasRoute
   '/app/rutas': typeof AppRutasRoute
@@ -217,6 +231,8 @@ export interface FileRoutesByTo {
   '/app/gps': typeof AppGpsRoute
   '/app/kyc': typeof AppKycRoute
   '/app/mercado': typeof AppMercadoRoute
+  '/app/notificaciones': typeof AppNotificacionesRoute
+  '/app/rastreo': typeof AppRastreoRoute
   '/app/remolques': typeof AppRemolquesRoute
   '/app/reservas': typeof AppReservasRoute
   '/app/rutas': typeof AppRutasRoute
@@ -247,6 +263,8 @@ export interface FileRoutesById {
   '/app/gps': typeof AppGpsRoute
   '/app/kyc': typeof AppKycRoute
   '/app/mercado': typeof AppMercadoRoute
+  '/app/notificaciones': typeof AppNotificacionesRoute
+  '/app/rastreo': typeof AppRastreoRoute
   '/app/remolques': typeof AppRemolquesRoute
   '/app/reservas': typeof AppReservasRoute
   '/app/rutas': typeof AppRutasRoute
@@ -278,6 +296,8 @@ export interface FileRouteTypes {
     | '/app/gps'
     | '/app/kyc'
     | '/app/mercado'
+    | '/app/notificaciones'
+    | '/app/rastreo'
     | '/app/remolques'
     | '/app/reservas'
     | '/app/rutas'
@@ -306,6 +326,8 @@ export interface FileRouteTypes {
     | '/app/gps'
     | '/app/kyc'
     | '/app/mercado'
+    | '/app/notificaciones'
+    | '/app/rastreo'
     | '/app/remolques'
     | '/app/reservas'
     | '/app/rutas'
@@ -335,6 +357,8 @@ export interface FileRouteTypes {
     | '/app/gps'
     | '/app/kyc'
     | '/app/mercado'
+    | '/app/notificaciones'
+    | '/app/rastreo'
     | '/app/remolques'
     | '/app/reservas'
     | '/app/rutas'
@@ -474,6 +498,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMercadoRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/notificaciones': {
+      id: '/app/notificaciones'
+      path: '/notificaciones'
+      fullPath: '/app/notificaciones'
+      preLoaderRoute: typeof AppNotificacionesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/rastreo': {
+      id: '/app/rastreo'
+      path: '/rastreo'
+      fullPath: '/app/rastreo'
+      preLoaderRoute: typeof AppRastreoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/remolques': {
       id: '/app/remolques'
       path: '/remolques'
@@ -564,6 +602,8 @@ interface AppRouteChildren {
   AppGpsRoute: typeof AppGpsRoute
   AppKycRoute: typeof AppKycRoute
   AppMercadoRoute: typeof AppMercadoRoute
+  AppNotificacionesRoute: typeof AppNotificacionesRoute
+  AppRastreoRoute: typeof AppRastreoRoute
   AppRemolquesRoute: typeof AppRemolquesRoute
   AppReservasRoute: typeof AppReservasRoute
   AppRutasRoute: typeof AppRutasRoute
@@ -586,6 +626,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppGpsRoute: AppGpsRoute,
   AppKycRoute: AppKycRoute,
   AppMercadoRoute: AppMercadoRoute,
+  AppNotificacionesRoute: AppNotificacionesRoute,
+  AppRastreoRoute: AppRastreoRoute,
   AppRemolquesRoute: AppRemolquesRoute,
   AppReservasRoute: AppReservasRoute,
   AppRutasRoute: AppRutasRoute,

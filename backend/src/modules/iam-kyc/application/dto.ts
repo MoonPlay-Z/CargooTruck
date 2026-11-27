@@ -277,6 +277,15 @@ export const KycEntityType = {
 } as const;
 export type KycEntityType = (typeof KycEntityType)[keyof typeof KycEntityType];
 
+export class UpdateReturnPreferencesDto {
+  @IsBoolean()
+  acceptsExtendedDetours!: boolean;
+
+  @IsString()
+  @Matches(DECIMAL_RE)
+  maxDetourKm!: string;
+}
+
 export class ApproveEntityKycDto {
   @IsString()
   @IsIn(Object.values(KycEntityType))
@@ -367,4 +376,40 @@ export class ListComplianceDocumentsDto {
   @IsString()
   @MinLength(1)
   entityId!: string;
+}
+
+/* ── Acceso con OpenStreetMap ─────────────────────────────────────────────── */
+
+/** `code` y `state` llegan del redirect de OSM: se acotan por longitud. */
+export class OsmExchangeDto {
+  @IsString()
+  @MinLength(8)
+  @MaxLength(512)
+  code!: string;
+
+  @IsString()
+  @MinLength(16)
+  @MaxLength(128)
+  state!: string;
+}
+
+export class OsmSessionDto {
+  @IsString()
+  @MinLength(16)
+  @MaxLength(128)
+  ticket!: string;
+
+  /** Obligatorio sólo si la cédula pertenece a varias empresas. */
+  @IsOptional()
+  @CanonicalKey()
+  @IsString()
+  @Matches(RIF_RE)
+  companyRif?: string;
+}
+
+export class OsmLinkDto {
+  @IsString()
+  @MinLength(16)
+  @MaxLength(128)
+  linkToken!: string;
 }

@@ -28,13 +28,23 @@ function Dashboard() {
         })}
         title={role === "SHIPPER" ? "Tus cargas hoy" : "Panel de operación"}
         actions={
-          <Link
-            to="/app/cargas/nueva"
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
-          >
-            <Plus className="size-4" />
-            Publicar carga
-          </Link>
+          role === "SHIPPER" ? (
+            <Link
+              to="/app/cargas/nueva"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
+            >
+              <Plus className="size-4" />
+              Publicar carga
+            </Link>
+          ) : role === "OWNER" ? (
+            <Link
+              to="/app/viajes/nuevo"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
+            >
+              <Plus className="size-4" />
+              Crear viaje
+            </Link>
+          ) : undefined
         }
       />
       {isLoading && <p className="text-sm text-muted-foreground">Consultando la operación…</p>}

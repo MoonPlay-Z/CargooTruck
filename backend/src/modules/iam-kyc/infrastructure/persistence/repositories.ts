@@ -64,6 +64,27 @@ export class SqlGateway {
     if (runner === null) throw new WriteOutsideTransactionError();
     await runner.query(sql, params);
   }
+
+  /** `INSERT/DELETE ... RETURNING`: exige transacción, igual que `write`. */
+  public async writeReturning<T extends Row = Row>(
+    sql: string,
+    params: readonly unknown[] = [],
+  ): Promise<T[]> {
+    const runner = this.transactions.currentRunner();
+    if (runner === null) throw new WriteOutsideTransactionError();
+    const result: unknown = await runner.query(sql, params);
+
+    // TypeORM/Postgres devuelve `[filas, rowCount]` para DELETE/UPDATE con
+    // RETURNING, y sólo `filas` para SELECT. Se normaliza a filas siempre.
+    if (
+      Array.isArray(result) &&
+      Array.isArray(result[0]) &&
+      typeof result[1] === 'number'
+    ) {
+      return result[0] as T[];
+    }
+    return (Array.isArray(result) ? result : []) as T[];
+  }
 }
 
 /* ── legal_subjects ─────────────────────────────────────────────────────────── */
@@ -295,6 +316,20 @@ export class CarrierCompanyMemberRepository implements ICarrierCompanyMemberRepo
     await this.sql.write(
       'UPDATE carrier_company_members SET verification_status = $2, verified_at = $3 WHERE id = $1',
       [id, status, at],
+    );
+  }
+
+  public async updateReturnPreferences(
+    companyRif: string,
+    userCedula: string,
+    acceptsExtendedDetours: boolean,
+    maxDetourKm: string,
+  ): Promise<void> {
+    await this.sql.write(
+      `UPDATE carrier_company_members
+          SET accepts_extended_detours = $3, max_detour_km = $4
+        WHERE company_id = $1 AND user_id = $2 AND is_active = TRUE`,
+      [companyRif, userCedula, acceptsExtendedDetours, maxDetourKm],
     );
   }
 }

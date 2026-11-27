@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { ActorContext, requireCompanyRole, requireTenant } from '@shared/application/actor-context';
 import { UseCase } from '@shared/application/use-case';
 import { ITransactionManager, TRANSACTION_MANAGER } from '@shared/application/ports/transaction-manager.interface';
@@ -69,6 +69,9 @@ export class CreateOneWayTripUseCase
 
     const startAt = new Date(dto.startAt);
     const originalEta = new Date(dto.originalEta);
+    if (originalEta.getTime() <= startAt.getTime()) {
+      throw new BadRequestException('La ETA estimada debe ser posterior a la salida programada.');
+    }
     const adjustedEta = dto.adjustedEta === undefined ? originalEta : new Date(dto.adjustedEta);
     const tripId = this.ids.newId();
 

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -10,9 +11,10 @@ import {
   Max,
   Min,
   MinLength,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { BookingMode, VehicleBodyType } from '@shared/domain';
+import { BookingMode, TripModality, VehicleBodyType } from '@shared/domain';
 
 const DECIMAL_RE = /^\d+(?:\.\d{1,2})?$/;
 
@@ -59,6 +61,37 @@ export class PublishShipmentRequestDto {
   @IsString()
   @Matches(DECIMAL_RE)
   offeredPriceUsd!: string;
+
+  @IsOptional()
+  @IsString()
+  @IsIn(Object.values(TripModality))
+  tripModality?: TripModality;
+
+  @IsOptional()
+  @IsString()
+  originAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  destinationAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  productType?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  cargoQuantity?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  allowSharedSpace?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  receiverContact?: string;
 }
 
 export class ConfirmBackhaulBookingDto {
@@ -106,6 +139,22 @@ export class CompleteDeliveryWithPodDto {
   @IsOptional()
   @IsString()
   receiverTaxId?: string;
+
+  @IsOptional()
+  @IsString()
+  receiverPhotoUrl?: string;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  deliveryLat?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  deliveryLng?: number;
 }
 
 export class WithdrawBalanceDto {
@@ -119,4 +168,24 @@ export class DeadlineConfigDto {
   @IsInt()
   @Min(1)
   minutes?: number;
+}
+
+export class ProposeTariffDto {
+  @IsString()
+  @Matches(DECIMAL_RE)
+  proposedPriceUsd!: string;
+
+  @IsOptional()
+  @IsString()
+  note?: string;
+}
+
+export class RespondTariffDto {
+  @IsString()
+  @MinLength(1)
+  negotiationId!: string;
+
+  @IsString()
+  @IsIn(['ACCEPTED', 'REJECTED'])
+  decision!: 'ACCEPTED' | 'REJECTED';
 }

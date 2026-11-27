@@ -8,4 +8,6 @@ export const VEHICLE_REPOSITORY = Symbol('IVehicleRepository');
 export const TRAILER_REPOSITORY = Symbol('ITrailerRepository');
 export const COMPLIANCE_DOCUMENT_REPOSITORY = Symbol('IComplianceDocumentRepository');
 export const VERIFICATION_QUERY = Symbol('IVerificationQuery');
+export const OSM_AUTH_REPOSITORY = Symbol('IOsmAuthRepository');
 export { ACCESS_TOKEN_SIGNER } from './ports/access-token-signer.interface';
+export { OSM_CONFIG, OSM_OAUTH_CLIENT } from './ports/osm-oauth.interface';

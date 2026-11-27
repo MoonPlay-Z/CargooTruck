@@ -15,6 +15,12 @@ export interface MapVehicle extends LatLngLiteral {
   speed: number;
   heading: number | null;
   updatedAt?: string;
+  driverName?: string | null;
+  bodyType?: string;
+  availabilityLabel?: string;
+  tripPhaseLabel?: string;
+  markerKind?: "TRUCK" | "OFFICE";
+  officeName?: string | null;
 }
 
 export interface MapsLatLng {

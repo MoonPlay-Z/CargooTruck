@@ -4,6 +4,7 @@ import { TRIP_OPERATIONS } from '@shared/application/ports/trip-operations.inter
 import { CreateOneWayTripUseCase } from '../application/use-cases/create-one-way-trip.use-case';
 import { ReportStopEventUseCase } from '../application/use-cases/report-stop-event.use-case';
 import { ResumeTripFromPauseUseCase } from '../application/use-cases/resume-trip-from-pause.use-case';
+import { SharedSpaceService } from '../application/shared-space.service';
 import { STOP_CONFIG, STOP_EVENT_REPOSITORY, StopConfig } from '../application/stop-ports';
 import { TRIP_CONFIG, TripConfig } from '../application/ports';
 import { TripStateMachine, TRIP_STATE_MACHINE } from '../domain';
@@ -20,6 +21,7 @@ import { TripsController } from './trips.controller';
     CreateOneWayTripUseCase,
     ReportStopEventUseCase,
     ResumeTripFromPauseUseCase,
+    SharedSpaceService,
     TripOperations,
     StopEventRepository,
     { provide: TRIP_OPERATIONS, useExisting: TripOperations },

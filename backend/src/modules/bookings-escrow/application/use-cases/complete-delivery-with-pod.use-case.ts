@@ -53,6 +53,7 @@ export interface CompleteDeliveryWithPodResult {
   readonly bookingId: string;
   readonly finalPayoutUsd: string;
   readonly alreadyCompleted: boolean;
+  readonly returnMode?: 'ROUND_TRIP_CONTRACTED' | 'DISPONIBLE_RETORNO';
 }
 
 /** Valida guía firmada + PIN del receptor y acredita el saldo final. */
@@ -80,6 +81,7 @@ export class CompleteDeliveryWithPodUseCase
     requireCompanyRole(input.actor, [
       CompanyRole.COMPANY_OWNER,
       CompanyRole.FLEET_DISPATCHER,
+      CompanyRole.COMPANY_DRIVER,
     ]);
 
     return this.transactions.runInTransaction(async (tx) => {
@@ -152,6 +154,33 @@ export class CompleteDeliveryWithPodUseCase
       });
       await this.shipments.markCompleted(tx, ledger.shipmentRequestId);
 
+      // Evaluar contrato inicial para definir el siguiente estado del chofer:
+      // Escenario A (ROUND_TRIP) -> EN_RUTA_RETORNO; Escenario B (ONE_WAY) -> DISPONIBLE_RETORNO.
+      const shipment = await this.shipments.findById(tx, ledger.shipmentRequestId);
+      const isRoundTrip = shipment?.tripModality === 'ROUND_TRIP';
+      const returnMode = isRoundTrip ? 'ROUND_TRIP_CONTRACTED' : 'DISPONIBLE_RETORNO';
+      if (trip.driverId !== null) {
+        const nextPhase = isRoundTrip ? 'EN_RUTA_RETORNO' : 'DISPONIBLE_RETORNO';
+        await tx.query(
+          `UPDATE carrier_company_members SET operational_phase = $2 WHERE id = $1`,
+          [trip.driverId, nextPhase],
+        );
+        if (!isRoundTrip) {
+          const payload = JSON.stringify({
+            tripId: trip.id,
+            bookingId: booking.id,
+            message: 'Ruta completada. Pasaste a Modo Retorno Disponible para recibir cargas de vuelta.',
+          });
+          await tx.query(
+            `INSERT INTO driver_notifications (driver_id, type, payload)
+             SELECT user_id, 'RETURN_EMPTY', $2::jsonb
+               FROM carrier_company_members
+              WHERE id = $1`,
+            [trip.driverId, payload],
+          );
+        }
+      }
+
       const domainEvents: DomainEvent[] = [
         new DeliveryCompletedEvent(
           booking.id,
@@ -161,7 +190,12 @@ export class CompleteDeliveryWithPodUseCase
         ),
       ];
       await this.events.publish(domainEvents, ledger.carrierCompanyRif);
-      return { bookingId: booking.id, finalPayoutUsd: final.decimal, alreadyCompleted: false };
+      return {
+        bookingId: booking.id,
+        finalPayoutUsd: final.decimal,
+        alreadyCompleted: false,
+        returnMode,
+      };
     });
   }
 }

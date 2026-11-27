@@ -13,12 +13,12 @@ import {
 } from "./leaflet-loader";
 import type { LatLngLiteral, MapVehicle } from "./google-maps.types";
 
-function truckIcon(L: LeafletModule, color: string) {
+function truckIcon(L: LeafletModule, color: string, symbol = "T") {
   return L.divIcon({
     className: "",
-    html: `<span style="display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:${color};border:2px solid #1f2328;color:#fff;font-size:11px;font-weight:700">T</span>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
+    html: `<span style="display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:${color};border:2px solid #1f2328;color:#fff;font-size:11px;font-weight:700">${symbol}</span>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   });
 }
 
@@ -113,10 +113,23 @@ export function LeafletLiveMap({
       } else {
         marker.setLatLng([vehicle.lat, vehicle.lng]);
       }
-      marker.setIcon(truckIcon(L, vehicle.speed > 5 ? "#3b82f6" : "#ef4444"));
-      marker.bindTooltip(
-        escapeHtml(`${vehicle.plate || "Vehículo"} · ${Math.round(vehicle.speed)} km/h`),
-      );
+      if (vehicle.markerKind === "OFFICE") {
+        marker.setIcon(truckIcon(L, "#6366f1", "O"));
+        marker.bindTooltip(
+          escapeHtml(`Oficina física: ${vehicle.officeName || "Transportista"} · ${vehicle.plate}`),
+        );
+      } else {
+        const isAvailable = vehicle.availabilityLabel === "Disponible";
+        const color = isAvailable ? "#10b981" : vehicle.speed > 5 ? "#3b82f6" : "#f59e0b";
+        marker.setIcon(truckIcon(L, color, "T"));
+        const parts = [
+          `${vehicle.plate || "Vehículo"}${vehicle.bodyType ? ` (${vehicle.bodyType})` : ""}`,
+          vehicle.driverName ? `Chofer: ${vehicle.driverName}` : null,
+          vehicle.availabilityLabel ?? null,
+          vehicle.tripPhaseLabel ?? null,
+        ].filter(Boolean);
+        marker.bindTooltip(escapeHtml(parts.join(" · ")));
+      }
     }
     for (const [id, marker] of others.current) {
       if (!seen.has(id)) {
@@ -126,5 +139,5 @@ export function LeafletLiveMap({
     }
   }, [ready, vehicles]);
 
-  return <div ref={el} className="h-full w-full bg-muted" />;
+  return <div ref={el} className="relative z-0 isolate h-full w-full overflow-hidden bg-muted" />;
 }

@@ -10,11 +10,21 @@ import type * as Mock from "./mock";
  * consumen las pantallas. Así ningún módulo vuelve a leer datos de demostración
  * y el cambio en cada pantalla se reduce a una línea de import + un hook.
  */
+export interface MemberEntry {
+  id: string;
+  name: string;
+  cedula: string;
+  role: string;
+  license: string;
+  status: string;
+  kyc: string;
+}
+
 export interface LegacyOperations {
   trips: typeof Mock.trips;
   shipments: typeof Mock.shipments;
   vehicles: typeof Mock.vehicles;
-  members: typeof Mock.members;
+  members: MemberEntry[];
   alerts: typeof Mock.alerts;
   kycQueue: typeof Mock.kycQueue;
   trailers: typeof Mock.trailers;
@@ -142,10 +152,16 @@ export function adapt(
     const s = shipmentId ? shipmentById.get(shipmentId) : undefined;
     return s ? Number(s.weightKg) : 0;
   };
+  const memberLabel = (memberId: string | null): string => {
+    if (!memberId) return "—";
+    const m = memberById.get(memberId);
+    if (!m) return memberId;
+    return m.fullName ? `${m.fullName} (${m.userCedula})` : m.userCedula;
+  };
   const driverOf = (vehicleId: string | null): string => {
     if (!vehicleId) return "—";
     const trip = snapshot.trips.find((t) => t.vehicleId === vehicleId);
-    return trip?.driverId ? (memberById.get(trip.driverId)?.userCedula ?? trip.driverId) : "—";
+    return memberLabel(trip?.driverId ?? null);
   };
 
   return {
@@ -161,7 +177,7 @@ export function adapt(
         ? { etaAdj: timeOf(t.adjustedEta) }
         : {}),
       plate: t.vehicleId ?? "—",
-      driver: t.driverId ? (memberById.get(t.driverId)?.userCedula ?? t.driverId) : "—",
+      driver: memberLabel(t.driverId),
       cargo: shipmentById.get(t.shipmentRequestId ?? "")?.requiredBodyType ?? "Carga general",
       weight: weightOf(t.shipmentRequestId),
       price: priceOf(t.shipmentRequestId),
@@ -195,7 +211,9 @@ export function adapt(
       kyc: v.verificationStatus,
     })),
     members: snapshot.members.map((m) => ({
-      name: m.userCedula,
+      id: m.id,
+      name: m.fullName ?? m.userCedula,
+      cedula: m.userCedula,
       role: m.companyRole,
       license: m.licenseGrade ?? "—",
       status: m.driverStatus,

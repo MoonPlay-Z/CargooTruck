@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsInt,
@@ -149,4 +150,66 @@ export class TripIdParamDto {
 export class StopEventIdParamDto {
   @IsUUID()
   stopEventId!: string;
+}
+
+export class SetSharedSpaceDto {
+  @IsBoolean()
+  enabled!: boolean;
+
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_RE)
+  availableWeightKg?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_RE)
+  availableVolumeM3?: string;
+}
+
+export class RequestSharedSpaceDto {
+  @ValidateNested()
+  @Type(() => GeoPointDto)
+  origin!: GeoPointDto;
+
+  @ValidateNested()
+  @Type(() => GeoPointDto)
+  destination!: GeoPointDto;
+
+  @IsOptional()
+  @IsString()
+  originAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  destinationAddress?: string;
+
+  @IsString()
+  productType!: string;
+
+  @IsInt()
+  @Min(1)
+  quantity!: number;
+
+  @IsString()
+  @Matches(DECIMAL_RE)
+  weightKg!: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_RE)
+  volumeM3?: string;
+
+  @IsString()
+  @Matches(DECIMAL_RE)
+  offeredPriceUsd!: string;
+}
+
+export class RespondSharedSpaceDto {
+  @IsUUID()
+  requestId!: string;
+
+  @IsString()
+  @IsIn(['ACCEPTED', 'REJECTED'])
+  decision!: 'ACCEPTED' | 'REJECTED';
 }

@@ -13,6 +13,7 @@ import {
   Check,
   ChevronDown,
 } from "lucide-react";
+import { DriverQrCard } from "@/components/app/DriverQrCard";
 import heroPoster from "@/assets/landing/truck_highway_poster.jpg";
 import heroBg from "@/assets/landing/hero_road_wide.jpg";
 import dockImg from "@/assets/landing/loading_dock.jpg";
@@ -438,6 +439,35 @@ function Index() {
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section id="acceso-chofer" className="border-b bg-muted/30">
+          <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.1fr]">
+            <div>
+              <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+                Acceso móvil
+              </p>
+              <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+                Abre el login de chofer directo en tu teléfono
+              </h2>
+              <p className="mt-3 text-sm text-muted-foreground">
+                Si estás viendo CargooTruck en una computadora de despacho o en la oficina, escanea
+                este código QR con la cámara de tu teléfono para abrir el inicio de sesión de
+                chofer y comenzar tu ruta GPS sin escribir la dirección.
+              </p>
+              <div className="mt-5">
+                <Link
+                  to="/login"
+                  search={{ next: "/app/gps" }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
+                >
+                  Ir al login de chofer
+                  <ArrowRight className="size-4" />
+                </Link>
+              </div>
+            </div>
+            <DriverQrCard mode="login" />
           </div>
         </section>
 

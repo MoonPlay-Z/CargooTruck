@@ -7,6 +7,7 @@ const Point = z.object({
   lng: z.number().min(-180).max(180),
 });
 const BodyType = z.enum(["CAVA", "PLATAFORMA", "GRANELERO", "CHUTO", "350", "NPR", "GANDOLA"]);
+const TripModality = z.enum(["ONE_WAY", "ROUND_TRIP"]);
 const ShipmentView = z.object({
   id: z.string(),
   origin: Point,
@@ -19,6 +20,13 @@ const ShipmentView = z.object({
   offeredPriceUsd: Decimal,
   status: z.string(),
   matchedTripId: z.string().nullable(),
+  tripModality: TripModality.optional(),
+  shipperName: z.string().nullable().optional(),
+  originAddress: z.string().nullable().optional(),
+  destinationAddress: z.string().nullable().optional(),
+  productType: z.string().nullable().optional(),
+  cargoQuantity: z.number().nullable().optional(),
+  allowSharedSpace: z.boolean().optional(),
 });
 
 export type MarketShipment = z.infer<typeof ShipmentView>;
@@ -32,6 +40,12 @@ const CreateShipmentInput = z.object({
   pickupWindowStart: z.string().datetime(),
   pickupWindowEnd: z.string().datetime(),
   offeredPriceUsd: Decimal,
+  tripModality: TripModality.optional(),
+  originAddress: z.string().optional(),
+  destinationAddress: z.string().optional(),
+  productType: z.string().optional(),
+  cargoQuantity: z.number().int().min(1).optional(),
+  allowSharedSpace: z.boolean().optional(),
 });
 const CreateShipmentResponse = z.object({
   shipmentRequestId: z.string(),

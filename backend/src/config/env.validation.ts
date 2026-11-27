@@ -87,6 +87,56 @@ class EnvVars {
   @IsInt()
   @Min(1)
   RIF_LOOKUP_TTL_SECONDS?: number;
+
+  /* ── Acceso con OpenStreetMap ─────────────────────────────────────────── */
+
+  @IsOptional()
+  @IsString()
+  OSM_CLIENT_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  OSM_CLIENT_SECRET?: string;
+
+  @IsOptional()
+  @IsString()
+  OSM_REDIRECT_URI?: string;
+
+  @IsOptional()
+  @IsString()
+  OSM_AUTHORIZE_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  OSM_TOKEN_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  OSM_USERINFO_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  OSM_SCOPES?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  OSM_TIMEOUT_MS?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  OSM_STATE_TTL_SECONDS?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  OSM_LINK_TTL_SECONDS?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  OSM_TICKET_TTL_SECONDS?: number;
 }
 
 /**
@@ -141,6 +191,20 @@ export function envValidationSchema(raw: Record<string, unknown>): Record<string
     throw new Error(
       'En producción con CEDULA_API_MODE != off se exigen CEDULA_API_APP_ID, CEDULA_API_TOKEN e IDENTITY_LOOKUP_SECRET',
     );
+  }
+
+  // OSM encendido sin credenciales dejaría un botón que siempre falla.
+  if (raw.OSM_ENABLED === 'true') {
+    const clientId = raw.OSM_CLIENT_ID;
+    const clientSecret = raw.OSM_CLIENT_SECRET;
+    if (
+      typeof clientId !== 'string' ||
+      clientId.trim() === '' ||
+      typeof clientSecret !== 'string' ||
+      clientSecret.trim() === ''
+    ) {
+      throw new Error('OSM_ENABLED=true exige OSM_CLIENT_ID y OSM_CLIENT_SECRET');
+    }
   }
   return effective;
 }

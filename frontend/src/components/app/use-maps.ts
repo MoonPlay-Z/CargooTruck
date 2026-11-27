@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { loadMaps, onMapsAuthFailure, resetMaps } from "./maps-loader";
+import { useState } from "react";
+import { resetMaps } from "./maps-loader";
 
 export type MapsProvider = "google" | "osm";
 
@@ -12,45 +12,17 @@ export interface MapsState {
 }
 
 /**
- * Intenta Google Maps y, si la clave es rechazada (RefererNotAllowedMapError),
- * pasa automáticamente a Leaflet + OpenStreetMap, que no requiere clave.
- * El mapa NUNCA se queda en un recuadro gris vacío.
+ * Usa OpenStreetMap (Leaflet) como proveedor principal de mapas.
+ * Google Maps se reserva para enlaces de navegación hacia los móviles.
  */
 export function useMaps(): MapsState {
-  const [state, setState] = useState<{
+  const [state] = useState<{
     provider: MapsProvider | null;
     googleNotice: string | null;
-  }>({ provider: null, googleNotice: null });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    // gm_authFailure puede llegar DESPUÉS de que el SDK haya resuelto.
-    const unsubscribe = onMapsAuthFailure((message) => {
-      if (active) setState({ provider: "osm", googleNotice: message });
-    });
-    loadMaps().then(
-      () => {
-        if (active) setState({ provider: "google", googleNotice: null });
-      },
-      (cause: unknown) => {
-        if (!active) return;
-        setState({
-          provider: "osm",
-          googleNotice: cause instanceof Error ? cause.message : "Google Maps no está disponible.",
-        });
-      },
-    );
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [attempt]);
+  }>({ provider: "osm", googleNotice: null });
 
   const retry = () => {
     resetMaps();
-    setState({ provider: null, googleNotice: null });
-    setAttempt((value) => value + 1);
   };
 
   return { ...state, retry };

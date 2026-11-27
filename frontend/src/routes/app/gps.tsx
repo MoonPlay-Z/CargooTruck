@@ -1,12 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Navigation, LocateFixed, Check, ListOrdered, Crosshair } from "lucide-react";
+import { Navigation, LocateFixed, Check, ListOrdered, Crosshair, Radio } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Card, PrimaryButton, GhostButton } from "@/components/app/Field";
 import { LiveMap } from "@/components/app/LiveMap";
 import { CITY_POS } from "@/lib/geo";
 import { decodePolyline } from "@/lib/polyline";
+import {
+  getOperationsSnapshot,
+  getTrackingDirectory,
+  sendTelemetry,
+} from "@/lib/operations.functions";
 import { computeRoute, type RouteStep } from "@/lib/route.functions";
 import { cn } from "@/lib/utils";
 
@@ -29,10 +35,15 @@ export const Route = createFileRoute("/app/gps")({
 });
 
 const STOPS = ["San Carlos", "Valencia", "Maracay", "Caracas"];
+const TERMINAL_TRIP_STATUSES = new Set(["DELIVERED", "CANCELLED_BY_INCIDENT"]);
 type Pos = { lat: number; lng: number; speed: number; heading: number | null };
 
 function Gps() {
   const route = useServerFn(computeRoute);
+  const fetchSnapshot = useServerFn(getOperationsSnapshot);
+  const fetchTracking = useServerFn(getTrackingDirectory);
+  const postTelemetry = useServerFn(sendTelemetry);
+
   const [pos, setPos] = useState<Pos | null>(null);
   const [err, setErr] = useState("");
   const [on, setOn] = useState(false);
@@ -43,6 +54,59 @@ function Gps() {
   const [routeErr, setRouteErr] = useState("");
   const [follow, setFollow] = useState(true);
   const [showSteps, setShowSteps] = useState(false);
+  const [telemetryStatus, setTelemetryStatus] = useState<string | null>(null);
+  const [telemetryErr, setTelemetryErr] = useState<string | null>(null);
+  const lastSentAt = useRef<number>(0);
+
+  const snapshotQuery = useQuery({
+    queryKey: ["backend-operations-snapshot", "gps"],
+    queryFn: () => fetchSnapshot(),
+  });
+  const trackingQuery = useQuery({
+    queryKey: ["tracking-directory", "gps"],
+    queryFn: () => fetchTracking(),
+    refetchInterval: 15_000,
+  });
+
+  const activeTrip = (snapshotQuery.data?.trips ?? []).find(
+    (t) => !TERMINAL_TRIP_STATUSES.has(t.status) && t.vehicleId !== null && t.driverId !== null,
+  );
+  const truckMarkers = (trackingQuery.data?.trucks ?? [])
+    .filter((t) => t.location !== null && (t.driverCedula !== null || t.driverName !== null))
+    .map((t) => ({
+      id: t.plate,
+      plate: t.plate,
+      lat: t.location!.lat,
+      lng: t.location!.lng,
+      speed: 0,
+      heading: 0,
+      driverName: t.driverName ?? t.driverCedula,
+      bodyType: t.bodyType,
+      availabilityLabel:
+        t.availabilityStatus === "AVAILABLE"
+          ? "Disponible"
+          : t.availabilityStatus === "PENDING_DELIVERY"
+            ? "Con tarea pendiente"
+            : "No disponible",
+      tripPhaseLabel:
+        t.tripPhase === "REGRESANDO"
+          ? "Ya regresando"
+          : t.tripPhase === "SALIDA"
+            ? "Saliendo"
+            : "En base",
+      markerKind: "TRUCK" as const,
+    }));
+  const officeMarkers = (trackingQuery.data?.offices ?? []).map((o) => ({
+    id: `office-${o.companyRif}`,
+    plate: o.officeAddress ?? o.companyRif,
+    lat: o.location.lat,
+    lng: o.location.lng,
+    speed: 0,
+    heading: 0,
+    markerKind: "OFFICE" as const,
+    officeName: o.companyName ?? o.companyRif,
+  }));
+  const mapVehicles = [...truckMarkers, ...officeMarkers];
   useEffect(() => {
     if (!on) return;
     if (!("geolocation" in navigator)) {
@@ -92,6 +156,38 @@ function Gps() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasPos, done]);
 
+  // Enviar telemetría al backend cuando el GPS está activo y hay viaje + vehículo + chofer asignados
+  useEffect(() => {
+    if (!on || !pos || !activeTrip?.vehicleId || !activeTrip?.driverId) return;
+    const now = Date.now();
+    if (now - lastSentAt.current < 10_000) return;
+    lastSentAt.current = now;
+
+    postTelemetry({
+      data: {
+        vehicleId: activeTrip.vehicleId,
+        tripId: activeTrip.id,
+        driverId: activeTrip.driverId,
+        lat: pos.lat,
+        lng: pos.lng,
+        speedKmh: Math.round(pos.speed * 10) / 10,
+        ...(pos.heading !== null && Number.isFinite(pos.heading)
+          ? { heading: Math.max(0, Math.min(360, Math.round(pos.heading))) }
+          : {}),
+        timestamp: new Date(now).toISOString(),
+      },
+    })
+      .then(() => {
+        setTelemetryErr(null);
+        setTelemetryStatus(
+          `Transmitiendo (${activeTrip.vehicleId}) · ${new Date(now).toLocaleTimeString("es-VE")}`,
+        );
+      })
+      .catch((e: unknown) => {
+        setTelemetryErr(e instanceof Error ? e.message : "Error enviando telemetría.");
+      });
+  }, [on, pos, activeTrip?.id, activeTrip?.vehicleId, activeTrip?.driverId, postTelemetry]);
+
   const next = STOPS[done];
   const current = steps[0];
 
@@ -133,7 +229,7 @@ function Gps() {
             </div>
           )}
           <div className="relative h-[60vh] min-h-[360px]">
-            <LiveMap me={pos} path={path} vehicles={[]} follow={follow} />
+            <LiveMap me={pos} path={path} vehicles={mapVehicles} follow={follow} />
             <button
               onClick={() => setFollow((f) => !f)}
               className={cn(
@@ -199,11 +295,27 @@ function Gps() {
       )}
 
       <Card>
-        <p className="font-semibold">Compartir posición y mapa de flota</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          No está conectado: la API requiere vehículo, viaje y chofer verificados. No se envían
-          posiciones a Supabase ni se muestran ubicaciones de terceros de una fuente no autorizada.
-        </p>
+        <div className="flex items-center gap-2 font-semibold">
+          <Radio className="size-4 text-primary" />
+          Compartir posición y mapa de flota
+        </div>
+        {activeTrip ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Viaje activo <span className="font-mono">{activeTrip.id.slice(0, 8)}</span> · Vehículo{" "}
+            <span className="font-mono">{activeTrip.vehicleId}</span>.{" "}
+            {telemetryStatus ?? (on ? "Esperando próxima lectura GPS…" : "Activa el GPS para transmitir tu ubicación en vivo.")}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground">
+            En espera de viaje activo con vehículo y chofer asignados para transmitir telemetría. El
+            mapa muestra {mapVehicles.length} vehículo(s) con ubicación reportada en la flota.
+          </p>
+        )}
+        {telemetryErr && (
+          <p role="alert" className="mt-2 text-xs text-destructive">
+            {telemetryErr}
+          </p>
+        )}
       </Card>
     </>
   );

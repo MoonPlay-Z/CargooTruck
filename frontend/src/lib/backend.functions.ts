@@ -175,6 +175,7 @@ export const loginToBackend = createServerFn({ method: "POST" })
       path: "/",
       maxAge: session.expiresIn,
     });
+
     return { requiresCompanySelection: false as const, actor: session.actor };
   });
 
@@ -200,3 +201,421 @@ export const logoutFromBackend = createServerFn({ method: "POST" }).handler(asyn
   deleteCookie("srv_access_token", { path: "/" });
   return { ok: true };
 });
+
+// --- Flota ---
+
+export const addVehicleToFleet = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        plate: Plate,
+        bodyType: BodyType,
+        maxWeightKg: Decimal,
+        maxVolumeM3: Decimal,
+        requiredLicenseGrade: LicenseGrade,
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z.object({ plate: z.string() }).parse(await backendPost("/fleet/vehicles", data, token));
+  });
+
+export const addMemberToFleet = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        cedula: Cedula,
+        email: z.email(),
+        password: z.string().min(10),
+        phone: z.string().optional(),
+        companyRole: z.enum(["COMPANY_OWNER", "FLEET_DISPATCHER", "COMPANY_DRIVER"]),
+        licenseGrade: LicenseGrade.optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z
+      .object({ memberId: z.string() })
+      .parse(await backendPost("/fleet/members", data, token));
+  });
+
+// --- Viajes ---
+
+const GeoPoint = z.object({ lat: z.number(), lng: z.number() });
+
+export const createOneWayTrip = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        origin: GeoPoint,
+        destination: GeoPoint,
+        routeCorridor: z.array(GeoPoint).min(2),
+        startAt: z.string(),
+        originalEta: z.string(),
+        shipmentRequestId: z.string().optional(),
+        vehiclePlate: Plate.optional(),
+        driverId: z.string().uuid().optional(),
+        trailerPlate: Plate.optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z.object({ tripId: z.string() }).parse(await backendPost("/trips/one-way", data, token));
+  });
+
+export const assignFleetUnit = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        tripId: z.string().uuid(),
+        vehiclePlate: Plate,
+        driverId: z.string().uuid().optional(),
+        trailerPlate: Plate.optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z
+      .object({ assignmentId: z.string() })
+      .parse(await backendPost("/fleet-dispatch/assign", data, token));
+  });
+
+export const reportTripStop = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        tripId: z.string().uuid(),
+        code: z.enum([
+          "REFUELING",
+          "MEAL_BREAK",
+          "MANDATORY_REST",
+          "MINOR_MECHANICAL",
+          "CHECKPOINT_INSPECTION",
+          "OTHER",
+          "ROAD_CLOSURE",
+        ]),
+        location: GeoPoint,
+        estimatedDurationMin: z.number().int().min(0).max(10080).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    const { tripId, ...body } = data;
+    await backendPost(`/trips/${tripId}/stops`, body, token);
+    return { ok: true as const };
+  });
+
+export const resumeTripFromPause = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ tripId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    await backendPost(`/trips/${data.tripId}/resume`, {}, token);
+    return { ok: true as const };
+  });
+
+export const reportSecurityThreat = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        tripId: z.string().uuid(),
+        level: z.enum([
+          "SUSPICIOUS_ACTIVITY",
+          "ROBBERY_ATTEMPT",
+          "ROBBERY_IN_PROGRESS",
+          "ATTACK_CRITICAL",
+        ]),
+        lat: z.number().min(-90).max(90),
+        lng: z.number().min(-180).max(180),
+        silentMode: z.boolean().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    await backendPost("/security/threats", data, token);
+    return { ok: true as const };
+  });
+
+// --- Reservas y Escrow ---
+
+export const confirmBackhaulBooking = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        shipmentRequestId: z.string().min(1),
+        tripId: z.string().min(1),
+        confirmationMode: z.enum(["UNIT_ASSIGNED", "FLEET_POOL"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z
+      .object({
+        bookingId: z.string(),
+        bookingStatus: z.string(),
+        receiverPin: z.string().optional(),
+      })
+      .parse(await backendPost("/bookings/confirm", data, token));
+  });
+
+export const withdrawCarrierBalance = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ amountUsd: Decimal }).parse(input))
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    await backendPost("/bookings/withdraw", data, token);
+    return { ok: true as const };
+  });
+
+export const completeDeliveryWithPod = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        bookingId: z.string().min(1),
+        signedGuideS3Url: z.string().min(1),
+        receiverPin: z.string().regex(/^[0-9]{6}$/),
+        receiverName: z.string().min(2),
+        receiverPhotoUrl: z.string().min(1),
+        deliveryLat: z.number().min(-90).max(90),
+        deliveryLng: z.number().min(-180).max(180),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z
+      .object({
+        bookingId: z.string(),
+        finalPayoutUsd: z.string(),
+        alreadyCompleted: z.boolean(),
+        returnMode: z.enum(["ROUND_TRIP_CONTRACTED", "DISPONIBLE_RETORNO"]).optional(),
+      })
+      .parse(await backendPost("/bookings/complete", data, token));
+  });
+
+export const updateReturnPreferences = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        acceptsExtendedDetours: z.boolean(),
+        maxDetourKm: Decimal,
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z
+      .object({
+        ok: z.boolean(),
+        acceptsExtendedDetours: z.boolean().optional(),
+        maxDetourKm: z.string().optional(),
+      })
+      .parse(await backendPost("/fleet/return-preferences", data, token));
+  });
+
+// --- Espacio compartido en ruta (LTL) ---
+
+export const setTripSharedSpace = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        tripId: z.string().uuid(),
+        enabled: z.boolean(),
+        availableWeightKg: Decimal.optional(),
+        availableVolumeM3: Decimal.optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    const { tripId, ...body } = data;
+    await backendPost(`/trips/${tripId}/shared-space`, body, token);
+    return { ok: true as const };
+  });
+
+export const requestTripSharedSpace = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        tripId: z.string().uuid(),
+        origin: GeoPoint,
+        destination: GeoPoint,
+        originAddress: z.string().optional(),
+        destinationAddress: z.string().optional(),
+        productType: z.string().min(2),
+        quantity: z.number().int().min(1),
+        weightKg: Decimal,
+        volumeM3: Decimal.optional(),
+        offeredPriceUsd: Decimal,
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    const { tripId, ...body } = data;
+    return z
+      .object({ requestId: z.string() })
+      .parse(await backendPost(`/trips/${tripId}/shared-space/request`, body, token));
+  });
+
+const SharedSpaceRequestItem = z.object({
+  id: z.string(),
+  tripId: z.string(),
+  shipperId: z.string(),
+  shipperName: z.string().nullable(),
+  originAddress: z.string().nullable(),
+  destinationAddress: z.string().nullable(),
+  productType: z.string(),
+  quantity: z.number(),
+  weightKg: z.string(),
+  volumeM3: z.string().nullable(),
+  offeredPriceUsd: z.string(),
+  status: z.string(),
+  createdAt: z.string(),
+});
+export type SharedSpaceRequestView = z.infer<typeof SharedSpaceRequestItem>;
+
+export const listTripSharedSpaceRequests = createServerFn({ method: "GET" })
+  .inputValidator((input) => z.object({ tripId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendGet } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z
+      .array(SharedSpaceRequestItem)
+      .parse(await backendGet(`/trips/${data.tripId}/shared-space/requests`, token));
+  });
+
+export const respondTripSharedSpace = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        requestId: z.string().uuid(),
+        decision: z.enum(["ACCEPTED", "REJECTED"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z
+      .object({ ok: z.boolean(), status: z.string() })
+      .parse(await backendPost("/trips/shared-space/respond", data, token));
+  });
+
+// --- Negociación de tarifas ---
+
+const TariffNegotiationItem = z.object({
+  id: z.string(),
+  shipmentRequestId: z.string(),
+  proposerRole: z.string(),
+  proposerId: z.string(),
+  proposedPriceUsd: z.string(),
+  note: z.string().nullable(),
+  status: z.string(),
+  createdAt: z.string(),
+});
+export type TariffNegotiationView = z.infer<typeof TariffNegotiationItem>;
+
+export const proposeTariffNegotiation = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        shipmentRequestId: z.string().min(1),
+        proposedPriceUsd: Decimal,
+        note: z.string().optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    const { shipmentRequestId, ...body } = data;
+    return z
+      .object({ negotiationId: z.string() })
+      .parse(await backendPost(`/shipments/${shipmentRequestId}/negotiate`, body, token));
+  });
+
+export const listTariffNegotiations = createServerFn({ method: "GET" })
+  .inputValidator((input) => z.object({ shipmentRequestId: z.string().min(1) }).parse(input))
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendGet } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z
+      .array(TariffNegotiationItem)
+      .parse(await backendGet(`/shipments/${data.shipmentRequestId}/negotiations`, token));
+  });
+
+export const respondTariffNegotiation = createServerFn({ method: "POST" })
+  .inputValidator((input) =>
+    z
+      .object({
+        negotiationId: z.string().min(1),
+        decision: z.enum(["ACCEPTED", "REJECTED"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { getCookie } = await import("@tanstack/react-start/server");
+    const { backendPost } = await import("./backend-api.server");
+    const token = getCookie("srv_access_token");
+    if (!token) throw new Error("No hay sesión activa.");
+    return z
+      .object({
+        ok: z.boolean(),
+        status: z.string(),
+        updatedPriceUsd: z.string().optional(),
+      })
+      .parse(await backendPost("/shipments/negotiations/respond", data, token));
+  });

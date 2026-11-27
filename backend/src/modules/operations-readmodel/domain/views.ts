@@ -33,6 +33,7 @@ export interface TrailerView {
 export interface MemberView {
   readonly id: string;
   readonly userCedula: string;
+  readonly fullName?: string | null;
   readonly companyRole: string;
   readonly licenseGrade: string | null;
   readonly driverStatus: string;
@@ -54,6 +55,9 @@ export interface TripView {
   readonly originalEta: string | null;
   readonly adjustedEta: string | null;
   readonly createdAt: string;
+  readonly sharedSpaceEnabled?: boolean;
+  readonly sharedAvailableWeightKg?: string | null;
+  readonly sharedAvailableVolumeM3?: string | null;
 }
 
 export interface BookingView {
@@ -79,6 +83,12 @@ export interface ShipmentView {
   readonly pickupWindowEnd: string;
   readonly matchedTripId: string | null;
   readonly createdAt: string;
+  readonly shipperName?: string | null;
+  readonly originAddress?: string | null;
+  readonly destinationAddress?: string | null;
+  readonly productType?: string | null;
+  readonly cargoQuantity?: number | null;
+  readonly allowSharedSpace?: boolean;
 }
 
 export interface BalanceView {
@@ -174,4 +184,66 @@ export interface OperationsSnapshot {
   readonly corridorBlocks: readonly CorridorBlockView[];
   readonly roadClosures: readonly RoadClosureView[];
   readonly kyc: readonly KycView[];
+}
+
+export type DriverAffiliation = 'FREELANCER' | 'CARRIER_COMPANY' | 'SHIPPER' | 'ADMIN';
+export type TruckAvailabilityStatus = 'AVAILABLE' | 'PENDING_DELIVERY' | 'UNAVAILABLE';
+export type TripPhaseStatus = 'SALIDA' | 'REGRESANDO' | 'EN_BASE';
+
+export interface CarrierOfficeView {
+  readonly companyRif: string;
+  readonly companyName: string | null;
+  readonly officeAddress: string | null;
+  readonly location: GeoPointView;
+}
+
+export interface TrackingConfigView {
+  readonly trackingEnabled: boolean;
+  readonly shareLiveLocation: boolean;
+  readonly showAffiliation: boolean;
+  readonly showTruckAvailability: boolean;
+  readonly refreshIntervalSec: number;
+  readonly updatedAt: string | null;
+}
+
+export interface TrackedUserView {
+  readonly cedula: string;
+  readonly fullName: string | null;
+  readonly globalRole: string;
+  readonly affiliation: DriverAffiliation;
+  readonly carrierCompanyRif: string | null;
+  readonly carrierCompanyName: string | null;
+  readonly isFreelanceSolo: boolean;
+  readonly companyRole: string | null;
+  readonly driverStatus: string | null;
+  readonly shareLiveLocation: boolean;
+}
+
+export interface TrackedTruckView {
+  readonly plate: string;
+  readonly bodyType: string;
+  readonly maxWeightKg: string;
+  readonly maxVolumeM3: string | null;
+  readonly isTractor: boolean;
+  readonly operationalStatus: string;
+  readonly availabilityStatus: TruckAvailabilityStatus;
+  readonly tripPhase: TripPhaseStatus;
+  readonly carrierCompanyRif: string;
+  readonly carrierCompanyName: string | null;
+  readonly isFreelanceSolo: boolean;
+  readonly driverCedula: string | null;
+  readonly driverName: string | null;
+  readonly activeTripId: string | null;
+  readonly activeTripStatus: string | null;
+  readonly shipmentRequestId: string | null;
+  readonly location: GeoPointView | null;
+  readonly lastHeartbeatAt: string | null;
+}
+
+export interface TrackingDirectoryView {
+  readonly generatedAt: string;
+  readonly config: TrackingConfigView;
+  readonly users: readonly TrackedUserView[];
+  readonly trucks: readonly TrackedTruckView[];
+  readonly offices: readonly CarrierOfficeView[];
 }
