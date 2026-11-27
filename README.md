@@ -5,6 +5,16 @@
 > **pool booking**, **bookings + escrow**, **GPS + PostGIS** y
 > **rastreo en vivo**. App web + app Android.
 
+## Visión
+
+> **Mover la carga por el camino más completo, no el más corto.** Unir cada
+> viaje de ida con su retorno, con confianza verificable, para reducir km vacío
+> y aumentar ingresos sin sacrificar seguridad. Una sola verdad (backend
+> autoritativo), identidad real (cédula + RIF + KYC), money en céntimos + escrow,
+> web + app Android, todo auditable y **humano siempre por encima**.
+>
+> Detalle completo en [`VISION.md`](VISION.md).
+
 ## Acerca del proyecto
 
 **CargooTruck** conecta transportistas, choferes, cargadores y administradores
@@ -53,7 +63,8 @@ documentación en **español**; constantes de dominio en español. Node 20.
 - `frontend/` — interfaz TanStack Start + Vite. 13 pantallas + `/login`.
 - `mobile/android/` — app Android nativa (Java, Gradle 8.12 + AGP 8.9.1,
   `com.cargootruck.app`, sin dependencias externas). Ver § "App Android (APK)".
-- `AGENTS.md`, `backend/.cursorrules`, `ESTRUCTURA_FRONTEND.md`, `STACK_CV.md`
+- `AGENTS.md`, `backend/.cursorrules`, `ESTRUCTURA_FRONTEND.md`, `STACK_CV.md`,
+  `VISION.md`, `.github/` (contribuir, seguridad, código de conducta, plantillas)
   — guías del repositorio.
 - `index.php` — referencia PHP original de consulta al SENIAT (sólo documental).
 
