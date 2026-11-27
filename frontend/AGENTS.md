@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
+- Login: sólo cédula/email + contraseña. El acceso con OpenStreetMap se retiró de `/login` (y de su callback); el siguiente paso es Google y Apple. No reintroducir botones OAuth sin backend y consentimiento.
 - Pantallas operativas consultan `GET /operations/snapshot` vía `src/lib/operations.functions.ts` + `useLegacyOperations()` (`src/lib/live-data.ts`); `src/lib/mock.ts` queda sólo para catálogos y formateadores. Why: backend ya conectado; conservar las formas evita reescribir cada pantalla.
 - Money previews use src/lib/money.ts (35% advance of net); backend values are authoritative. Why: frontend must not decide financial results.
 - Role switcher in /app layout (src/lib/role.tsx) is demo-only; replace with JWT roles. Why: la sesión real ya llega por JWT en cookie HttpOnly (`getBackendSession`).

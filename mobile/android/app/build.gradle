@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+// `-PappUrl=https://...` sobreescribe la URL por defecto de gradle.properties.
+def appUrl = (project.findProperty('appUrl') ?: 'http://192.168.0.140:5173').toString().replaceAll('/+$', '')
+
+android {
+    namespace 'com.cargootruck.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.cargootruck.app'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+
+        // URL que se carga al abrir la app; el usuario puede cambiarla en la
+        // pantalla "No se pudo conectar" sin recompilar.
+        buildConfigField 'String', 'APP_URL', "\"${appUrl}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            // Firma de depuración para poder instalar la release en pruebas.
+            signingConfig signingConfigs.debug
+        }
+    }
+}

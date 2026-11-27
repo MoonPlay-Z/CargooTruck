@@ -56,6 +56,21 @@ npx jest --config jest.config.ts --selectProjects unit --runInBand test/unit/val
 - `entityId` is normalized by entity type (Rif / Plate / member UUID); tenant isolation via `assertDocumentAccess()` in `application/kyc-document-access.ts`.
 - Storage presign (HTTP with real S3) must stay outside `runInTransaction()`; the INSERT and Outbox event go inside.
 
+## Acceso con OpenStreetMap — `backend/src/modules/iam-kyc/` (sin entrada en la UI)
+- El botón de `/login` y el callback del frontend se eliminaron: el acceso será con **Google** y **Apple**. Queda el backend (`OSM_ENABLED=false` en `.env`, endpoints en 503) como referencia del patrón OAuth.
+- OAuth 2.0 authorization code + `state` (SHA-256, un solo uso, TTL 10 min). Endpoints: `GET /auth/osm/availability`, `POST /auth/osm/start`, `POST /auth/osm/exchange`, `POST /auth/osm/session`, `POST /auth/osm/link` (JWT), `GET /auth/osm/status` (JWT).
+- La identidad sigue siendo `users.cedula`: OSM sólo es un método de acceso. `osm_identities` (migración `014`) vincula `osm_user_id` ↔ `user_cedula`; nunca se crean usuarios sin cédula.
+- El `client_secret` y el `access_token` de OSM no salen del backend; el frontend recibe la sesión en cookie httpOnly.
+- `OSM_ENABLED=false` ⇒ `NullOsmOAuthClient` (cero red, endpoints 503, botón oculto). `OSM_ENABLED=true` exige `OSM_CLIENT_ID`/`OSM_CLIENT_SECRET` (validado en `env.validation.ts`).
+- La `OSM_REDIRECT_URI` debe coincidir EXACTA con la registrada en openstreetmap.org; en local es `http://localhost:5173/auth/osm/callback` (el dev server es HTTP).
+
+## App Android — `mobile/android/`
+- App nativa mínima en **Java** (sin AndroidX ni Capacitor): `MainActivity` monta un `WebView` a pantalla completa y carga la web de CargooTruck. Compila con Gradle 8.12 + AGP 8.9.1, `compileSdk 36`, `minSdk 26`.
+- Arranca en `/login` (no hay landing en la app) y muestra un splash propio (`drawable-nodpi/splash_truck.jpg`) con reloj/fecha y barra de carga hasta `onPageFinished`.
+- `targetSdk 36` fuerza edge-to-edge: las barras se ocultan en `enterFullscreen()` (después de `setContentView`) y sólo se reserva el inset del teclado.
+- URL del servidor: `-PappUrl=...` al compilar o el campo de la pantalla de error (se guarda en `SharedPreferences`). La app no empaqueta la web: necesita el servidor alcanzable.
+- `handleUrl()` reescribe `http://localhost:5173/...` (callback OAuth) al host configurado y manda `tel:`/`mailto:`/`whatsapp:` al sistema.
+
 ## Code conventions (enforced / easy to miss)
 - ESLint (`eslint.config.mjs`) forbids `domain/` imports of NestJS/TypeORM/pg/bullmq/ioredis/class-validator and forbids `application/` → `infrastructure/`. Inject across layers by **token/interface**, never concrete classes.
 - `no-explicit-any` is an error; prefer `interface` over `type` (`consistent-type-definitions`); unused args must start with `_`.

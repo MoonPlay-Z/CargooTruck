@@ -1,0 +1,6 @@
+// Proyecto Android de CargooTruck (shell WebView).
+// La app carga la web de CargooTruck; la URL del servidor se configura al
+// compilar (-PappUrl=...) o desde la pantalla de error de la propia app.
+plugins {
+    id 'com.android.application' version '8.9.1' apply false
+}

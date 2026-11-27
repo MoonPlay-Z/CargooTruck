@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Pantalla completa: las barras del sistema están ocultas (ver
+      MainActivity.enterFullscreen). El fondo oscuro evita el destello blanco
+      antes de que el splash pinte la foto del camión.
+    -->
+    <style name="Theme.CargooTruck" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/brand_ink</item>
+        <item name="android:statusBarColor">@color/brand_ink</item>
+        <item name="android:navigationBarColor">@color/brand_ink</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">@color/brand_accent</item>
+    </style>
+</resources>

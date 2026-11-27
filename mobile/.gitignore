@@ -1,0 +1,14 @@
+node_modules/
+
+# Salidas de compilación del proyecto Android.
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+*.apk
+
+# Scaffolds vacíos (repos git sin commits) que no forman parte de la app.
+app/JarcApp/
+jarc-native/

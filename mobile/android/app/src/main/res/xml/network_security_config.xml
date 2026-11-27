@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Desarrollo: el servidor de CargooTruck puede ser HTTP en la LAN
+  (http://192.168.0.x:5173). En producción se sirve por HTTPS y esta
+  excepción deja de ser necesaria.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

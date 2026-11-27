@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mismos colores que el tema web (frontend/src/styles.css). -->
+    <color name="brand_primary">#23262F</color>
+    <color name="brand_accent">#CDEB6A</color>
+    <color name="brand_background">#FBF9F3</color>
+    <!-- Fondo del splash: evita el destello blanco antes de que pinte la web. -->
+    <color name="brand_ink">#0B0E14</color>
+</resources>

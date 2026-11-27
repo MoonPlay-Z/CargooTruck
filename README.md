@@ -99,6 +99,70 @@ Después recrea los servicios: `docker compose -f backend/docker-compose.yml up 
 Si el enlace sigue apuntando a `localhost`, el propio QR muestra una advertencia:
 `localhost` sólo existe dentro del equipo que sirve la web.
 
+## Acceso con OpenStreetMap (desactivado en la interfaz)
+
+> **Estado actual:** el botón **Entrar con OpenStreetMap** se retiró de `/login`
+> y de la app móvil. Próximamente el acceso será con **Google** y **Apple**.
+> El backend (`/auth/osm/*`, migración `014`, `OSM_ENABLED`) se conserva para
+> reutilizar el patrón de OAuth: con `OSM_ENABLED=false` (valor actual) los
+> endpoints responden 503 y no hay red.
+
+El flujo que queda implementado en el backend usa OAuth 2.0 (authorization
+code + `state`) y no sustituye la identidad del sistema: la cédula y el KYC
+siguen siendo obligatorios. El vínculo OSM ↔ cédula vive en `osm_identities`.
+
+1. Registra la aplicación en <https://www.openstreetmap.org/oauth2/applications>.
+2. **Redirect URI exacta**: `http://localhost:5173/auth/osm/callback` en
+   desarrollo (OSM no acepta comodines; `https://localhost` no sirve porque el
+   servidor de Vite es HTTP) y `https://tu-dominio/auth/osm/callback` en producción.
+3. Permisos mínimos: `openid` y `read_prefs`. No marques `write_api`,
+   `write_blocks`, `write_diary`, `send_messages` ni ningún permiso de edición.
+4. Copia las credenciales a `backend/.env` (gitignored):
+
+```bash
+OSM_ENABLED=true
+OSM_CLIENT_ID=...
+OSM_CLIENT_SECRET=...
+OSM_REDIRECT_URI=http://localhost:5173/auth/osm/callback
+OSM_SCOPES=openid read_prefs
+```
+
+5. Recrea el backend para que lea el `.env` y aplica la migración `014`:
+   `docker compose -f backend/docker-compose.yml up -d --build`
+
+Flujo: `POST /auth/osm/start` (state de un solo uso, guardado como SHA-256) →
+OSM → `/auth/osm/callback` → `POST /auth/osm/exchange` (canje del `code` con el
+secreto, sólo en el backend) → `POST /auth/osm/session` (JWT) o, si la cuenta no
+está vinculada, un token de vinculación de 15 min que se consume automáticamente
+al iniciar sesión o al terminar el registro. El navegador nunca ve el
+`client_secret` ni el `access_token` de OSM.
+
+Con `OSM_ENABLED=false` se usa `NullOsmOAuthClient`: cero red, el botón no
+aparece y los endpoints responden 503.
+
+> Si el secreto se compartió por un canal inseguro, regenéralo en OSM y
+> actualiza `OSM_CLIENT_SECRET`; el valor viejo deja de funcionar al instante.
+
+## App Android (APK)
+
+`mobile/android/` es una app nativa mínima (Java, sin dependencias externas)
+que abre la web de CargooTruck en un WebView a pantalla completa:
+
+- Arranca directo en `/login` (sin landing) y muestra un splash propio con la
+  foto del camión, la hora y la fecha de la app mientras carga.
+- Si el servidor no responde, deja escribir otra dirección sin recompilar.
+
+```bash
+cd mobile/android
+./gradlew :app:assembleDebug                     # URL por defecto: gradle.properties
+./gradlew :app:assembleRelease -PappUrl=https://tu-dominio
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+La app **no** empaqueta la web: necesita el servidor accesible desde el teléfono
+(misma red, `FRONTEND_BIND=0.0.0.0`). El callback de OAuth hacia `localhost` se
+reescribe al host configurado, así que un login externo seguiría funcionando.
+
 ## Verificación
 
 ```bash

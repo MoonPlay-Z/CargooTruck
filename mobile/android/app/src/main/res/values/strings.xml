@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CargooTruck</string>
+    <string name="splash_loading">Cargando tu cuenta…</string>
+
+    <string name="error_title">No se pudo conectar</string>
+    <string name="error_message">Verifica que el servidor de CargooTruck esté encendido y que el teléfono esté en la misma red. Puedes escribir otra dirección:</string>
+    <string name="error_url_hint">http://192.168.0.140:5173</string>
+    <string name="error_connect">Conectar</string>
+    <string name="error_retry">Reintentar</string>
+    <string name="error_invalid_url">Dirección inválida</string>
+</resources>
