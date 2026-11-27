@@ -25,6 +25,7 @@ import android.view.WindowInsetsController;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -67,6 +68,8 @@ public class MainActivity extends Activity {
     private WebView webView;
     private FrameLayout root;
     private FrameLayout splashView;
+    private Button biometricLoginButton;
+    private Button biometricPasswordButton;
     private LinearLayout errorView;
     private EditText urlInput;
     private ValueCallback<Uri[]> filePathCallback;
@@ -119,6 +122,8 @@ public class MainActivity extends Activity {
         root.addView(splashView, matchParent());
         splashShownAt = android.os.SystemClock.uptimeMillis();
 
+        webView.addJavascriptInterface(new BiometricBridge(), "CargooTruckBiometric");
+
         setContentView(root);
 
         // Después de `setContentView`: el DecorView aún no existe antes y
@@ -130,9 +135,18 @@ public class MainActivity extends Activity {
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
+        } else if (shouldGateWithBiometric()) {
+            // No cargar la web todavía: pedir huella (o permitir usar contraseña).
+            updateBiometricUi();
         } else {
             webView.loadUrl(serverUrl + "/login");
+            updateBiometricUi();
         }
+    }
+
+    /** Huella activada + sensor con huella registrada → bloquear hasta autenticar. */
+    private boolean shouldGateWithBiometric() {
+        return BiometricConfig.isEnabled(this) && BiometricConfig.canUseBiometricLogin(this);
     }
 
     /* ── Pantalla completa ───────────────────────────────────────────────── */
@@ -212,6 +226,14 @@ public class MainActivity extends Activity {
                 if (!loadFailed) {
                     hideError();
                     dismissSplash();
+
+                    // Sesión iniciada (web va a /app): ofrecer activar huella una vez.
+                    Uri uri = Uri.parse(url);
+                    String path = uri.getPath() == null ? "" : uri.getPath();
+                    if (path.equals(BiometricConfig.POST_LOGIN_PATH)
+                            || path.startsWith(BiometricConfig.POST_LOGIN_PATH + "/")) {
+                        offerBiometricEnable();
+                    }
                 }
             }
 
@@ -379,6 +401,26 @@ public class MainActivity extends Activity {
         progressParams.gravity = Gravity.CENTER_HORIZONTAL;
         content.addView(progress, progressParams);
 
+        /* Botones de acceso con huella (visibilidad en updateBiometricUi). */
+        biometricLoginButton = new Button(this);
+        biometricLoginButton.setText(R.string.biometric_login);
+        biometricLoginButton.setAllCaps(false);
+        biometricLoginButton.setOnClickListener(v -> startBiometricLogin());
+        LinearLayout.LayoutParams bioParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bioParams.topMargin = dp(16);
+        content.addView(biometricLoginButton, bioParams);
+
+        biometricPasswordButton = new Button(this);
+        biometricPasswordButton.setText(R.string.biometric_use_password);
+        biometricPasswordButton.setAllCaps(false);
+        biometricPasswordButton.setBackgroundColor(Color.TRANSPARENT);
+        biometricPasswordButton.setTextColor(ACCENT);
+        biometricPasswordButton.setOnClickListener(v -> loadPasswordLogin());
+        LinearLayout.LayoutParams pwParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        content.addView(biometricPasswordButton, pwParams);
+
         splash.addView(content, matchParent());
 
         // Aparición suave + un leve zoom sobre el camión (efecto Ken Burns).
@@ -398,6 +440,144 @@ public class MainActivity extends Activity {
         content.animate().alpha(1f).translationY(0f).setDuration(500L).setStartDelay(120L).start();
 
         return splash;
+    }
+
+    /* ── Inicio de sesión con huella ─────────────────────────────────────── */
+
+    /** Muestra u oculta los botones nativos según la capacidad del dispositivo. */
+    private void updateBiometricUi() {
+        boolean can = BiometricConfig.canUseBiometricLogin(this);
+        if (biometricLoginButton != null) {
+            biometricLoginButton.setVisibility(can ? View.VISIBLE : View.GONE);
+        }
+        if (biometricPasswordButton != null) {
+            // "Usar contraseña" sólo tiene sentido cuando bloqueamos con huella.
+            biometricPasswordButton.setVisibility(
+                    can && BiometricConfig.isEnabled(this) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /** Autentica con huella y restaura la sesión web persistida. */
+    private void startBiometricLogin() {
+        BiometricAuth.authenticate(
+                this,
+                BiometricConfig.TITLE_LOGIN,
+                BiometricConfig.SUBTITLE_LOGIN,
+                BiometricConfig.NEGATIVE_LOGIN,
+                new BiometricAuth.Callback() {
+                    @Override
+                    public void onSuccess() {
+                        runOnUiThread(() -> {
+                            hideError();
+                            dismissSplash();
+                            webView.loadUrl(serverUrl + BiometricConfig.POST_LOGIN_PATH);
+                        });
+                    }
+
+                    @Override
+                    public void onFailed() {
+                        // Huella no reconocida: el diálogo sigue abierto para reintentar.
+                    }
+
+                    @Override
+                    public void onError(int code, CharSequence message) {
+                        // Cancelación / bloqueo / negativa → acceso con contraseña.
+                        runOnUiThread(MainActivity.this::loadPasswordLogin);
+                    }
+
+                    @Override
+                    public void onUnavailable(BiometricConfig.BiometricStatus status) {
+                        runOnUiThread(MainActivity.this::loadPasswordLogin);
+                    }
+                });
+    }
+
+    /** Ofrece activar el inicio con huella tras un login con contraseña. */
+    private void offerBiometricEnable() {
+        if (!BiometricConfig.canUseBiometricLogin(this)) return;
+        if (BiometricConfig.isEnabled(this) || BiometricConfig.askedAfterLogin(this)) return;
+
+        BiometricConfig.setAskedAfterLogin(this, true);
+        BiometricAuth.authenticate(
+                this,
+                BiometricConfig.TITLE_ENABLE,
+                BiometricConfig.SUBTITLE_ENABLE,
+                BiometricConfig.NEGATIVE_ENABLE,
+                new BiometricAuth.Callback() {
+                    @Override
+                    public void onSuccess() {
+                        BiometricConfig.setEnabled(MainActivity.this, true);
+                        runOnUiThread(MainActivity.this::updateBiometricUi);
+                    }
+
+                    @Override
+                    public void onFailed() { }
+
+                    @Override
+                    public void onError(int code, CharSequence message) { }
+
+                    @Override
+                    public void onUnavailable(BiometricConfig.BiometricStatus status) { }
+                });
+    }
+
+    /** Fallback: formulario de acceso con contraseña. */
+    private void loadPasswordLogin() {
+        hideError();
+        dismissSplash();
+        webView.loadUrl(serverUrl + BiometricConfig.FALLBACK_PATH);
+    }
+
+    /** Puente nativo para la web (`window.CargooTruckBiometric`). */
+    public class BiometricBridge {
+        @JavascriptInterface
+        public boolean isSupported() {
+            return BiometricConfig.isSupported();
+        }
+
+        @JavascriptInterface
+        public boolean isAvailable() {
+            return BiometricConfig.canUseBiometricLogin(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean isEnabled() {
+            return BiometricConfig.isEnabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setEnabled(boolean enabled) {
+            BiometricConfig.setEnabled(MainActivity.this, enabled);
+            runOnUiThread(MainActivity.this::updateBiometricUi);
+        }
+
+        @JavascriptInterface
+        public boolean requireConfirmation() {
+            return BiometricConfig.requireConfirmation(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setRequireConfirmation(boolean require) {
+            BiometricConfig.setRequireConfirmation(MainActivity.this, require);
+        }
+
+        /** Estado actual de biométrica (ver BiometricConfig.BiometricStatus). */
+        @JavascriptInterface
+        public String status() {
+            return BiometricConfig.canAuthenticate(MainActivity.this).name();
+        }
+
+        /** Iniciar sesión con huella desde la web. */
+        @JavascriptInterface
+        public void login() {
+            runOnUiThread(MainActivity.this::startBiometricLogin);
+        }
+
+        /** Pedir permiso/activar huella desde la web. */
+        @JavascriptInterface
+        public void enable() {
+            runOnUiThread(MainActivity.this::offerBiometricEnable);
+        }
     }
 
     /**

@@ -9,4 +9,7 @@
     <string name="error_connect">Conectar</string>
     <string name="error_retry">Reintentar</string>
     <string name="error_invalid_url">Dirección inválida</string>
+
+    <string name="biometric_login">Iniciar sesión con huella</string>
+    <string name="biometric_use_password">Usar contraseña</string>
 </resources>

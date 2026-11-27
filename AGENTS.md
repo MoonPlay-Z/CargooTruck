@@ -71,6 +71,13 @@ npx jest --config jest.config.ts --selectProjects unit --runInBand test/unit/val
 - URL del servidor: `-PappUrl=...` al compilar o el campo de la pantalla de error (se guarda en `SharedPreferences`). La app no empaqueta la web: necesita el servidor alcanzable.
 - `handleUrl()` reescribe `http://localhost:5173/...` (callback OAuth) al host configurado y manda `tel:`/`mailto:`/`whatsapp:` al sistema.
 
+### Inicio con huella (`mobile/android/.../BiometricAuth.java` + `BiometricConfig.java`)
+- API de plataforma `android.hardware.biometrics.BiometricPrompt` (API 28+, **sin AndroidX**); permiso `android.permission.USE_BIOMETRIC` (+`USE_FINGERPRINT` API 26-27).
+- "Iniciar sesión con huella" restaura la **sesión web ya persistida** (`srv_access_token` httpOnly en `CookieManager`); **no se guarda la contraseña**; el backend revalida con `/auth/me`, si expiró vuelve a `/login`. En éxito carga `/app`; en error/cancelación/no soportado → `/login`.
+- **Parámetros**: `BiometricConfig.PREF_ENABLED` (`biometric_login_enabled`, def. false), `PREF_REQUIRE_CONFIRMATION` (`setConfirmationRequired`, def. false), `PREF_INVALIDATED_ON_ENROLLMENT`, `PREF_ASKED_AFTER_LOGIN`, `AUTH_BIOMETRIC_STRONG` (0x000F, `setAllowedAuthenticators` API 30+), `MIN_API=28`, `TITLE_*`/`NEGATIVE_*`, `POST_LOGIN_PATH=/app`, `FALLBACK_PATH=/login`. Puente web `window.CargooTruckBiometric` (`isSupported/isAvailable/isEnabled/setEnabled/login/enable/status`).
+- **Validaciones**: `canAuthenticate()` → `BiometricStatus` (`SUCCESS`, `NO_HARDWARE`, `HW_UNAVAILABLE`, `NONE_ENROLLED`, `SECURITY_UPDATE_REQUIRED`, `UNSUPPORTED`, `UNKNOWN`); mapea `BiometricManager` (`BIOMETRIC_SUCCESS/ERROR_*`) y, API 28, `FingerprintManager.isHardwareDetected`/`hasEnrolledFingerprints`; `canUseBiometricLogin`. `try/catch SecurityException|RuntimeException`. Callback `onSucceeded/onFailed/onError`; `CancellationSignal`; botón negativo; `onFailed` (huella no reconocida) deja reintentar; fallo → contraseña.
+- Tras login con contraseña en `/app`, ofrece activar huella una vez (`askedAfterLogin`).
+
 ## Code conventions (enforced / easy to miss)
 - ESLint (`eslint.config.mjs`) forbids `domain/` imports of NestJS/TypeORM/pg/bullmq/ioredis/class-validator and forbids `application/` → `infrastructure/`. Inject across layers by **token/interface**, never concrete classes.
 - `no-explicit-any` is an error; prefer `interface` over `type` (`consistent-type-definitions`); unused args must start with `_`.
