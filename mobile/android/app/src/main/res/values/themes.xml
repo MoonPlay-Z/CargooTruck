@@ -12,5 +12,12 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:colorAccent">@color/brand_accent</item>
+        <!--
+          Android 12+: splash nativo antes de que la app pinte. Mismo fondo oscuro
+          que nuestro splash propio para no ver un destello azul/blanco al abrir.
+        -->
+        <item name="android:windowSplashScreenBackground">@color/brand_ink</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/brand_primary</item>
     </style>
 </resources>
